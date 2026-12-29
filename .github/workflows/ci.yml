@@ -1,0 +1,80 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+env:
+  SWAPGATE_DATABASE_URL: postgresql://swapgate:swapgate@localhost:5544/postgres
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.11", "3.13"]
+    services: &pg
+      postgres:
+        image: postgres:17
+        env: { POSTGRES_USER: swapgate, POSTGRES_PASSWORD: swapgate }
+        ports: ["5544:5432"]
+        options: >-
+          --health-cmd "pg_isready -U swapgate" --health-interval 2s --health-retries 20
+          --tmpfs /var/lib/postgresql/data
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "${{ matrix.python }}", cache: pip }
+      - run: pip install -e '.[dev]'
+      - run: ruff check .
+      - run: pytest --durations=5
+
+  # SwapGate guarding a release: the harmless change must get through, the harmful one must not.
+  gate:
+    runs-on: ubuntu-latest
+    services: *pg
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.13", cache: pip }
+      - run: pip install -e .
+      - name: A harmless change passes
+        run: swapgate gate --new scripted+reads_in_other_order
+      - name: A costly change that log replay misses is blocked
+        run: |
+          code=0; swapgate gate --new scripted+reopens_after_contest || code=$?
+          test "$code" -eq 1
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build -t swapgate .
+      - name: Smoke test within Render's free limits
+        run: |
+          docker run -d --name s -p 8000:8000 --memory 512m --cpus 0.5 swapgate
+          for i in $(seq 60); do curl -sf localhost:8000/healthz && break; sleep 1; done
+          curl -sf localhost:8000/ | grep -q SwapGate
+          curl -sfN localhost:8000/api/gate/reopens_after_contest | grep -q '"decision": "BLOCK"'
+          docker stats --no-stream s
+      - if: failure()
+        run: docker logs s
+
+  # Runs only after everything above is green. Render also deploys by itself when checks pass;
+  # this job is for setups that use a deploy hook instead.
+  deploy:
+    needs: [test, gate, image]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    env:
+      HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+      SITE: ${{ vars.SITE_URL }}
+    steps:
+      - name: Trigger Render
+        run: |
+          if [ -z "$HOOK" ]; then echo "No deploy hook set; Render's own auto-deploy applies."; exit 0; fi
+          curl -sf -X POST "$HOOK" > /dev/null && echo "Deploy started"
+      - name: Check the live site
+        if: env.SITE != ''
+        run: |
+          for i in $(seq 40); do curl -sf "$SITE/healthz" && exit 0; sleep 10; done; exit 1

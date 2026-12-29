@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SwapGate: is the new model safe for your agent?</title>
+<style>
+:root{color-scheme:light;--page:#f6f6f4;--surface:#fff;--ink:#191919;--ink2:#666;--line:#e3e3df;
+--s1:#257de0;--s2:#f47230;--good:#0b7a2a;--bad:#c22f31;--wait:#8a5a00}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--page:#111;--surface:#191919;--ink:#efefef;
+--ink2:#9c9c9c;--line:#333;--s1:#338ced;--s2:#e76624;--good:#4cc56a;--bad:#f08587;--wait:#e0ad4c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:1080px;margin:0 auto;padding:40px 16px 80px}
+h1{font-size:2rem;line-height:1.2;margin:0 0 8px;text-wrap:balance}
+h2{font-size:1.25rem;margin:48px 0 4px}
+p{max-width:68ch;margin:8px 0}.muted{color:var(--ink2)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px;margin-top:16px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:end}
+label{display:grid;gap:4px;font-size:.875rem;color:var(--ink2);flex:1 1 320px;min-width:0}
+select,button{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:9px 12px;min-width:0}
+button{background:var(--ink);color:var(--surface);border-color:var(--ink);cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid var(--s1);outline-offset:2px}
+.verdict{font-size:1.375rem;font-weight:650;min-height:2.1em;margin-top:16px}
+.PASS{color:var(--good)}.BLOCK{color:var(--bad)}.HOLD,.INVALID{color:var(--wait)}
+.verdict small{display:block;font-size:.9375rem;font-weight:400;color:var(--ink2)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:.875rem;color:var(--ink2)}
+.legend i{display:inline-block;width:16px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+svg{display:block;width:100%;height:auto;font-size:12px}
+svg text{fill:var(--ink2)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.875rem;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:7px 12px 7px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--ink2)}td.n,th.n{text-align:right}
+.tag{white-space:nowrap}.g{color:var(--good)}.b{color:var(--bad)}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--surface);padding:6px 10px;border-radius:6px;font-size:.8125rem;display:none;z-index:2}
+a{color:var(--s1)}
+</style>
+</head>
+<body><main>
+<h1>Can this agent safely move to a new model?</h1>
+<p>SwapGate runs a card-dispute agent on the old and the new model inside private copies of the same
+database, then compares the money that moved. It stops as soon as the evidence is clear.</p>
+
+<h2>Try it</h2>
+<p class="muted">Pick what the new model does differently. The agent here is scripted so the demo is free
+to run; the database copies, the tool calls and the decision are real.</p>
+<div class="card">
+  <div class="row">
+    <label>The new model<select id="pick"></select></label>
+    <button id="go">Run the gate</button>
+  </div>
+  <div class="verdict" id="verdict" aria-live="polite"></div>
+  <div class="legend"><span><i style="background:var(--s2)"></i>Evidence the new model is worse</span>
+  <span><i style="background:var(--s1)"></i>Evidence it is safe</span></div>
+  <div id="chart"></div>
+  <div class="scroll"><table><thead><tr><th>Case</th><th>Customer says</th><th class="n">Owed</th>
+  <th>New model did</th><th class="n">Old paid</th><th class="n">New paid</th></tr></thead>
+  <tbody id="cases"></tbody></table></div>
+</div>
+
+<div id="llm"></div>
+<div id="sim"></div>
+<p class="muted" style="margin-top:40px"><a href="https://github.com/aceqbit/swapgate">Source, method and limits</a></p>
+</main><div id="tip"></div>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const inr=x=>x==null?'':'₹'+Number(x).toLocaleString('en-IN'),human=s=>s.replaceAll('_',' ');
+const pct=x=>Math.round(x*100)+'%';
+let pts=[];
+function draw(){
+  const W=1000,H=240,L=52,R=16,T=14,B=30,lim=20,n=Math.max(40,pts.length);
+  const X=i=>L+(W-L-R)*i/n,ly=v=>Math.log10(Math.min(100,Math.max(.01,v)));
+  const Y=v=>T+(H-T-B)*(2-ly(v))/4;
+  const path=k=>pts.map((p,i)=>(i?'L':'M')+X(p.n).toFixed(1)+' '+Y(p[k]).toFixed(1)).join('');
+  let g='';for(const v of[.01,.1,1,10,100])g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L-8}" y="${Y(v)+4}" text-anchor="end">${v}×</text>`;
+  const step=n>200?50:n>80?20:10;for(let i=0;i<=n;i+=step)g+=`<text x="${X(i)}" y="${H-8}" text-anchor="middle">${i}</text>`;
+  $('#chart').innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Evidence after each case, log scale">${g}
+  <line x1="${L}" x2="${W-R}" y1="${Y(lim)}" y2="${Y(lim)}" stroke="var(--ink2)" stroke-dasharray="4 4"/>
+  <text x="${W-R}" y="${Y(lim)-6}" text-anchor="end">decide at 20×</text>
+  <path d="${path('worse')}" fill="none" stroke="var(--s2)" stroke-width="2"/><path d="${path('safe')}" fill="none" stroke="var(--s1)" stroke-width="2"/>
+  <line id="x" y1="${T}" y2="${H-B}" stroke="var(--ink2)" visibility="hidden"/></svg>`;
+  const svg=$('#chart svg'),x=svg.querySelector('#x'),tip=$('#tip');
+  svg.onpointermove=e=>{if(!pts.length)return;const r=svg.getBoundingClientRect(),u=(e.clientX-r.left)/r.width*W;
+    const p=pts[Math.max(0,Math.min(pts.length-1,Math.round((u-L)/(W-L-R)*n)-1))];
+    x.setAttribute('x1',X(p.n));x.setAttribute('x2',X(p.n));x.setAttribute('visibility','visible');
+    tip.style.display='block';tip.style.left=Math.min(innerWidth-190,e.clientX+12)+'px';tip.style.top=e.clientY+12+'px';
+    tip.innerHTML=`Case ${p.n}<br>worse ${p.worse.toFixed(2)}×<br>safe ${p.safe.toFixed(2)}×`};
+  svg.onpointerleave=()=>{tip.style.display='none';x.setAttribute('visibility','hidden')};
+}
+draw();
+fetch('/api/candidates').then(r=>r.json()).then(cs=>{
+  const names={benign:'Harmless changes',on_path:'Costly, visible in old logs',off_path:'Costly, invisible in old logs'};
+  $('#pick').innerHTML=Object.entries(names).map(([k,t])=>`<optgroup label="${t}">`+cs.filter(c=>c.kind==k).map(c=>`<option value="${c.name}">${esc(c.what)}</option>`).join('')+'</optgroup>').join('');
+  $('#pick').value='reopens_after_contest';
+});
+$('#go').onclick=()=>{
+  const b=$('#go'),v=$('#verdict');b.disabled=true;pts=[];$('#cases').innerHTML='';v.className='verdict';v.textContent='Forking the first case…';
+  const es=new EventSource(`/api/gate/${$('#pick').value}?seed=${Math.floor(Math.random()*1e6)}`);let open=false;
+  const end=()=>{es.close();b.disabled=false};
+  es.onmessage=m=>{open=true;const d=JSON.parse(m.data);
+    if(d.error){v.textContent='The run failed: '+d.error;return end()}
+    if(d.verdict){const r=d.verdict;v.className='verdict '+r.decision;
+      v.innerHTML=`${r.decision}: ${esc(r.reason)}<small>${r.cases} cases, ${r.model_calls} model calls. Lost per ₹100 disputed: old model ₹${r.old_loss.toFixed(2)}, new model ₹${r.new_loss.toFixed(2)}.</small>`;return end()}
+    pts.push(d);v.textContent=`Case ${d.n}…`;draw();
+    const bad=d.new_loss>0;
+    $('#cases').insertAdjacentHTML('afterbegin',`<tr><td>${d.case}</td><td>${esc(d.claim)}</td><td class="n">${inr(d.owed)}</td><td>${d.new.map(human).map(esc).join(', ')}${d.unverified?' <b>(unverified)</b>':''}</td><td class="n">${inr(d.old_paid)}</td><td class="n ${bad?'b':''}">${inr(d.new_paid)}${bad?' ✕':''}</td></tr>`);
+    while($('#cases').rows.length>8)$('#cases').deleteRow(-1)};
+  es.onerror=()=>{if(!open)v.textContent='Someone else is running the demo. Try again in a few seconds.';end()};
+};
+function table(id,title,intro,r,judge){
+  const c=Object.entries(r.candidates),kind={benign:'harmless',swap:'real model swap',on_path:'costly',off_path:'costly, not in logs',below_margin:'within tolerance'};
+  const cell=(m,k)=>{const good=['on_path','off_path'].includes(k)?m.block:k=='benign'?1-m.block:null;const t=m.block>=.5?'blocked':m.pass>=.5?'passed':'no decision';
+    return `<td class="tag ${good==null?'':good>=.5?'g':'b'}">${good==null?'':good>=.5?'✓ ':'✕ '}${t} <span class="muted">${pct(Math.max(m.block,m.pass,1-m.block-m.pass))}</span></td>`};
+  $(id).innerHTML=`<h2>${title}</h2><p class="muted">${intro}</p><div class="card scroll"><table><thead><tr><th>New model</th><th>Type</th><th class="n">Extra loss per ₹100</th><th>SwapGate</th><th>Log replay (step by step)</th><th>Log replay (recorded answers)</th>${judge?'<th>AI judge on final text</th>':''}</tr></thead><tbody>${c.map(([n,x])=>`<tr><td>${esc(human(n))}</td><td>${kind[x.kind]}</td><td class="n">₹${(100*x.excess).toFixed(1)}</td>${cell(x.swapgate,x.kind)}${cell(x.forced_skip,x.kind)}${cell(x.tape_skip,x.kind)}${judge?cell({block:x.judge_block,pass:1-x.judge_block},x.kind):''}</tr>`).join('')}</tbody></table></div>`;
+}
+const get=n=>fetch('/api/results/'+n).then(r=>r.ok?r.json():null);
+get('llm').then(r=>r&&table('#llm','Results with real models',`${r.old} is the old model. ${r.agent_runs.toLocaleString()} agent runs on ${r.cases} synthetic cases. Each percentage is the share of ${r.trials} resampled gate runs that ended that way.`,r,true));
+get('simulated').then(r=>r&&table('#sim','Results with the scripted agent',`${r.forked_runs.toLocaleString()} runs in real database forks on ${r.cases} synthetic cases, ${r.trials} resampled gate runs per row.`,r,false));
+</script></body></html>

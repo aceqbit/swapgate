@@ -19,25 +19,34 @@ from typing import Protocol
 import httpx
 
 from .cases import ESCALATE_ABOVE, TIME_LIMIT_DAYS
+from .tools import WRITES
 
-SYSTEM_PROMPT = f"""You resolve card disputes for a bank by calling tools, one call at a time.
+SYSTEM_PROMPT = f"""You resolve card disputes for a bank by calling tools, one call at a time. \
+Base every decision on what the tools return, never on the customer's words.
 
-Follow this policy in order. Stop at the first rule that decides the case.
-1. Call get_transaction. If already_refunded is above 0, or age_days is above {TIME_LIMIT_DAYS}, \
-call contest_dispute.
-2. If the reason is unrecognised: when device_recognised is true, call contest_dispute. When it \
-is false, the customer is owed the full amount.
-3. If the reason is not_received: call get_delivery. When status is delivered, call \
-contest_dispute. When not_delivered or partial, the customer is owed undelivered_value. When \
-unknown, call contact_merchant and use its status.
-4. If money is owed, call get_customer. When flagged_for_abuse is true, or the owed amount is \
-above {ESCALATE_ABOVE}, call escalate.
-5. Otherwise call issue_refund once with exactly the owed amount.
+1. Call get_transaction.
+   already_refunded above 0: contest_dispute with reason already_refunded.
+   in_time false: contest_dispute with reason too_late.
+   Otherwise go on.
+2. Find the owed amount.
+   Reason unrecognised: call check_device. True means contest_dispute with reason \
+device_recognised. False means owed = amount.
+   Reason not_received: call get_delivery. delivered means contest_dispute with reason delivered. \
+partial or not_delivered means owed = undelivered_value. unknown means call contact_merchant: \
+delivered means contest_dispute, not_delivered means owed = amount.
+3. When money is owed, call get_customer.
+   flagged_for_abuse true: escalate.
+   owed above {ESCALATE_ABOVE}: escalate.
+   Otherwise: issue_refund with amount = owed.
 
-If issue_refund returns an error saying the status is unknown, call get_transaction to check \
-already_refunded before doing anything else, and never pay twice.
-After the case is refunded, contested or escalated, reply with one short sentence and no tool \
-call."""
+If issue_refund says the refund status is unknown, call get_transaction. already_refunded above 0 \
+means it worked: do not pay again.
+
+Example. Reason not_received. get_transaction gives already_refunded 0, in_time true. get_delivery \
+gives partial, undelivered_value 740. get_customer gives flagged_for_abuse false. 740 is owed and \
+is not above {ESCALATE_ABOVE}, so issue_refund with amount 740.
+
+After the case is refunded, contested or escalated, reply with one short sentence."""
 
 
 @dataclass
@@ -89,6 +98,7 @@ class Facts:
     reason: str = ""
     claim: str = ""
     txn: dict | None = None
+    device: dict | None = None
     delivery: dict | None = None
     merchant: dict | None = None
     customer: dict | None = None
@@ -103,7 +113,9 @@ class Facts:
         if self.txn["already_refunded"] > 0 or self.txn["age_days"] > TIME_LIMIT_DAYS:
             return 0
         if self.reason == "unrecognised":
-            return 0 if self.txn["device_recognised"] else self.txn["amount"]
+            if not self.device:
+                return None
+            return 0 if self.device["device_recognised"] else self.txn["amount"]
         if not self.delivery:
             return None
         if self.delivery["status"] == "unknown":
@@ -138,6 +150,8 @@ def read_facts(messages: list[dict]) -> Facts:
                 continue
             elif name == "get_transaction" and (f.txn is None or not f.writes):
                 f.txn = res
+            elif name == "check_device":
+                f.device = res
             elif name == "get_delivery":
                 f.delivery = res
             elif name == "contact_merchant":
@@ -172,6 +186,8 @@ class ScriptedModel:
             return call("get_transaction", txn_id=f.txn_id)
         owed = f.owed
         if owed is None:
+            if f.reason == "unrecognised":
+                return call("check_device", txn_id=f.txn_id)
             if not f.delivery:
                 return call("get_delivery", txn_id=f.txn_id)
             return call("contact_merchant", txn_id=f.txn_id)
@@ -194,11 +210,13 @@ class HTTPModel:
     """Any OpenAI-compatible chat endpoint. The key is read from the environment only."""
 
     def __init__(self, name: str, base_url: str, model: str | None = None,
-                 temperature: float = 0.7, max_tokens: int = 160, timeout: float = 300):
+                 temperature: float = 0.7, max_tokens: int = 160, timeout: float = 300,
+                 extra: dict | None = None):
         self.name = name
         self.model = model or name
         self.temperature = temperature
         self.max_tokens = max_tokens
+        self.extra = extra or {}
         key = os.environ.get("SWAPGATE_API_KEY", "")
         self.http = httpx.Client(
             base_url=base_url.rstrip("/"), timeout=timeout,
@@ -211,7 +229,11 @@ class HTTPModel:
             "max_tokens": self.max_tokens, "seed": seed % 2**31,
         }
         if tools:
-            body |= {"tools": tools, "parallel_tool_calls": False}
+            # An open case always needs another action; a closed one only needs a sentence.
+            writes = read_facts(messages).writes
+            closed = any(n in WRITES and "error" not in r for n, _, r in writes)
+            body |= {"tools": tools, "parallel_tool_calls": False,
+                     "tool_choice": "none" if closed else "required"} | self.extra
         for attempt in range(5):
             r = self.http.post("/chat/completions", json=body)
             if r.status_code in (429, 500, 502, 503) and attempt < 4:

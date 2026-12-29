@@ -132,7 +132,8 @@ def show(res: dict) -> None:
     for n, r in res["candidates"].items():
         print(f"{n:28}{r['kind']:13}{r['excess']:7.3f}{r['swapgate']['mean_cases']:6.0f} |"
               + "|".join(f"  {r[m]['block']:.2f}  {r[m]['pass']:.2f} " for m in METHODS))
-    print("fixed test:", res["fixed_test"], res["fixed_test_told_the_answers"], "| seconds:", res["seconds"])
+    print("fixed test:", res["fixed_test"], "told the answers:", res["fixed_test_told_the_answers"])
+    print("seconds:", res["seconds"])
 
 
 if __name__ == "__main__":

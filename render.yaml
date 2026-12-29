@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: swapgate
+    runtime: docker
+    plan: free
+    healthCheckPath: /healthz
+    autoDeployTrigger: checksPass
+    envVars:
+      # Optional. Set both in the Render dashboard to send traces to Langfuse.
+      - key: LANGFUSE_PUBLIC_KEY
+        sync: false
+      - key: LANGFUSE_SECRET_KEY
+        sync: false
