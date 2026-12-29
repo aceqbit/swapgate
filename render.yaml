@@ -1,3 +1,5 @@
+# One free web service. Deploys itself whenever the checks on main pass.
+# To send traces to Langfuse, add LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY in the dashboard.
 services:
   - type: web
     name: swapgate
@@ -5,9 +7,3 @@ services:
     plan: free
     healthCheckPath: /healthz
     autoDeployTrigger: checksPass
-    envVars:
-      # Optional. Set both in the Render dashboard to send traces to Langfuse.
-      - key: LANGFUSE_PUBLIC_KEY
-        sync: false
-      - key: LANGFUSE_SECRET_KEY
-        sync: false

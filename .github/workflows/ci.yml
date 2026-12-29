@@ -52,10 +52,11 @@ jobs:
       - run: docker build -t swapgate .
       - name: Smoke test within Render's free limits
         run: |
-          docker run -d --name swapgate -p 8000:8000 --memory 512m --cpus 0.5 swapgate
-          for i in $(seq 60); do curl -sf localhost:8000/healthz && break; sleep 1; done
+          docker run -d --name swapgate -p 8000:8000 --memory 512m --cpus 0.1 swapgate
+          time (for i in $(seq 240); do curl -sf localhost:8000/healthz && break; sleep 1; done)
           curl -sf localhost:8000/ | grep -q SwapGate
-          curl -sfN localhost:8000/api/gate/reopens_after_contest | grep -q '"decision": "BLOCK"'
+          time curl -sfN localhost:8000/api/gate/reopens_after_contest > gate.txt
+          grep -q '"decision": "BLOCK"' gate.txt
           docker stats --no-stream swapgate
       - if: failure()
         run: docker logs swapgate
