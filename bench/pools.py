@@ -10,6 +10,7 @@ from statistics import NormalDist
 import numpy as np
 
 from swapgate.gate import BLOCK, HOLD, PASS, Arm, Config, Gate
+from swapgate.stats import SAFE_BETS
 
 
 def trial(pool, cases, weights, rng, cfg: Config, skip=False) -> Gate:
@@ -45,6 +46,7 @@ def summarise(pool, cases, trials: int, seed: int, cfg: Config, skip=False) -> d
         "block": got[BLOCK] / trials, "pass": got[PASS] / trials, "hold": got[HOLD] / trials,
         "invalid": got["INVALID"] / trials,
         "mean_cases": sum(ns) / trials, "mean_calls": sum(calls) / trials,
+        "p95_cases": float(np.percentile(ns, 95)), "calls_per_case": sum(calls) / sum(ns),
     }
 
 
@@ -84,16 +86,55 @@ def size_fixed_test(noise: np.ndarray, bad: list[np.ndarray], cfg: Config) -> di
     return {"cases": n, "worst_slip": worst, "passes_unchanged": ok}
 
 
-def at_margin(noise: np.ndarray, cfg: Config) -> list[np.ndarray]:
-    """Regressions sitting exactly at the tolerated limit, from common-and-small to rare-and-total.
-    A test has to be sized for these, because nobody knows the regression in advance."""
+def edge_cases(noise: np.ndarray, cfg: Config) -> dict[str, np.ndarray]:
+    """Regressions that cost exactly the tolerated limit, from common-and-small to rare-and-total.
+    Passing any of them more often than `beta` breaks the promise a release gate makes."""
     rng = np.random.default_rng(2)
     base = noise - noise.mean()
-    out = []
-    for size in (0.05, 0.1, 0.25, 0.5, 1.0):
+    out = {}
+    for size in (0.1, 0.25, 0.5, 1.0):
         hit = rng.random(len(base)) < cfg.margin / size
-        out.append(np.clip(base + size * hit, -1, 1))
+        d = np.clip(base + size * hit, -1, 1)
+        for _ in range(50):  # clipping lowers the average a little; add hits until it is exact
+            short = cfg.margin - d.mean()
+            if short <= 0:
+                break
+            d = np.where(rng.random(len(d)) < short / size, np.clip(base + size, -1, 1), d)
+        out[f"{size:.0%} lost in 1 of {size / cfg.margin:.0f} cases"] = d
     return out
+
+
+def sequential_pass_rate(d: np.ndarray, cfg: Config, trials: int = 4000) -> float:
+    """How often SwapGate's own test would pass a candidate with these differences."""
+    x = d[np.random.default_rng(3).integers(len(d), size=(trials, cfg.max_cases))]
+    x = np.clip(cfg.margin - x, -1, 1)
+    logw = np.cumsum(np.log1p(x[:, :, None] * np.array(SAFE_BETS)), axis=1)
+    wealth = np.exp(logw).mean(axis=2)
+    return float((wealth.max(axis=1) >= 1 / cfg.beta).mean())
+
+
+def compare_fixed(rows: dict, noise: np.ndarray, known: list[np.ndarray], cfg: Config) -> dict:
+    """Two fixed-size alternatives.
+
+    same_evidence: the same test, but run on one test set chosen in advance, so it must be big
+                   enough for the hardest candidate.
+    z_test:        a classic one-look z-test that was told every candidate and sized for them.
+    """
+    z = size_fixed_test(noise, known, cfg)
+    must = [r for r in rows.values() if r["kind"] in ("on_path", "off_path")]
+    size = max(r["swapgate"]["p95_cases"] for r in [*must, rows["unchanged"]])
+    bad = float(np.mean([r["swapgate"]["mean_cases"] for r in must]))
+    good = rows["unchanged"]["swapgate"]["mean_cases"]
+    per_bad = [r["swapgate"]["mean_calls"] / (size * r["swapgate"]["calls_per_case"]) for r in must]
+    return {
+        "swapgate_cases_bad": bad, "swapgate_cases_same": good,
+        "same_evidence_cases": size,
+        "calls_saved_bad": 1 - float(np.mean(per_bad)), "calls_saved_same": 1 - good / size,
+        "z_test": z,
+        "edge_slips": {k: {"z_test": fixed_pass_rate(d, z["cases"], cfg),
+                           "swapgate": sequential_pass_rate(d, cfg)}
+                       for k, d in edge_cases(noise, cfg).items()},
+    }
 
 
 def excess(pool, cases) -> float:

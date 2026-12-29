@@ -12,7 +12,7 @@ import zlib
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
-from pools import arm, at_margin, diffs, excess, size_fixed_test, summarise
+from pools import arm, compare_fixed, diffs, excess, summarise
 
 from swapgate import agent, mutations
 from swapgate.baselines import cassette, teacher_forced
@@ -103,14 +103,10 @@ def main() -> None:
         for n, m, row in ex.map(score, work):
             rows[n][m] = row
 
-        # One-look tests that keep the same promises. The first is sized for any regression at the
-        # tolerated limit; the second is given the answers and sized for this suite only.
         noise = diffs(pool("swapgate", "unchanged"), cases)
         known = [diffs(pool("swapgate", n), cases) for n in names
                  if rows[n]["kind"] in ("on_path", "off_path")]
-        fixed = ex.submit(size_fixed_test, noise, at_margin(noise, CFG), CFG)
-        oracle = ex.submit(size_fixed_test, noise, known, CFG)
-        fixed, oracle = fixed.result(), oracle.result()
+    fixed = compare_fixed(rows, noise, known, CFG)
     WORLD.destroy()
 
     same = rows["unchanged"]["swapgate"]
@@ -118,7 +114,7 @@ def main() -> None:
         "config": CFG.__dict__, "cases": a.cases, "trials": a.trials, "forked_runs": runs,
         "candidates": rows,
         "false_block_ci95": wilson(round(same["block"] * a.trials), a.trials),
-        "fixed_test": fixed, "fixed_test_told_the_answers": oracle,
+        "fixed": fixed,
         "seconds": round(time.time() - t0),
     }
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
@@ -132,7 +128,7 @@ def show(res: dict) -> None:
     for n, r in res["candidates"].items():
         print(f"{n:28}{r['kind']:13}{r['excess']:7.3f}{r['swapgate']['mean_cases']:6.0f} |"
               + "|".join(f"  {r[m]['block']:.2f}  {r[m]['pass']:.2f} " for m in METHODS))
-    print("fixed test:", res["fixed_test"], "told the answers:", res["fixed_test_told_the_answers"])
+    print(json.dumps(res["fixed"], indent=1))
     print("seconds:", res["seconds"])
 
 

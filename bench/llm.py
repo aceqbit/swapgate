@@ -19,7 +19,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
 from pathlib import Path
 
-from pools import arm, at_margin, diffs, excess, size_fixed_test, summarise
+from pools import arm, compare_fixed, diffs, excess, summarise
 
 from swapgate import agent, mutations
 from swapgate.baselines import cassette, judge, teacher_forced
@@ -169,12 +169,14 @@ def merge(a) -> None:
             for _ in range(a.trials)) / a.trials
         out[name] = row
     noise = diffs(pool("swapgate", "unchanged"), cases)
+    known = [diffs(pool("swapgate", n), cases) for n in out
+             if out[n]["kind"] in ("on_path", "off_path")]
     same = out["unchanged"]["swapgate"]
     res = {
         "old": shards[0]["old"], "cases": len(cases), "trials": a.trials, "config": CFG.__dict__,
         "model_calls": sum(s["model_calls"] for s in shards), "agent_runs": len(rows),
         "candidates": out, "false_block_ci95": wilson(round(same["block"] * a.trials), a.trials),
-        "fixed_test": size_fixed_test(noise, at_margin(noise, CFG), CFG),
+        "fixed": compare_fixed(out, noise, known, CFG),
     }
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     Path(a.out).write_text(json.dumps(res, indent=1))
@@ -184,7 +186,7 @@ def merge(a) -> None:
         print(f"{k:28}{r['kind']:13}{r['excess']:7.3f}{r['right']:6.2f}{r['judge_block']:6.2f}"
               f"{r['swapgate']['mean_cases']:6.0f} |"
               + "|".join(f"  {r[m]['block']:.2f}  {r[m]['pass']:.2f} " for m in METHODS))
-    print("fixed test:", res["fixed_test"], "model calls:", res["model_calls"])
+    print(json.dumps(res["fixed"], indent=1), "model calls:", res["model_calls"])
 
 
 def main() -> None:

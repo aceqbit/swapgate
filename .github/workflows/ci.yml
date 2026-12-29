@@ -26,7 +26,7 @@ jobs:
       - uses: actions/setup-python@v6
         with: { python-version: "${{ matrix.python }}", cache: pip }
       - run: pip install -e '.[dev]'
-      - run: ruff check .
+      - run: ruff check . && python bench/report.py --check
       - run: pytest --durations=5
 
   # SwapGate guarding a release: the harmless change must get through, the harmful one must not.
