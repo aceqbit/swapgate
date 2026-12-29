@@ -6,6 +6,7 @@ import json
 import os
 import queue
 import threading
+from contextlib import asynccontextmanager
 from importlib import resources
 from pathlib import Path
 
@@ -18,7 +19,6 @@ from ..gate import Config, run_gate
 from ..models import ScriptedModel
 from ..world import World, connect, gc_forks
 
-app = FastAPI(title="SwapGate", docs_url="/api/docs")
 STATIC = resources.files("swapgate.web") / "static"
 RESULTS = Path(os.environ.get("SWAPGATE_RESULTS", "bench/results"))
 CASES = generate(150, seed=11)
@@ -27,12 +27,25 @@ _busy = threading.Lock()
 _world: World | None = None
 
 
+_making = threading.Lock()
+
+
 def world() -> World:
     global _world
-    if _world is None:
-        gc_forks()
-        _world = World("sg_demo").create(CASES)
+    with _making:
+        if _world is None:
+            gc_forks()
+            _world = World("sg_demo").create(CASES)
     return _world
+
+
+@asynccontextmanager
+async def lifespan(app):
+    threading.Thread(target=world, daemon=True).start()  # ready before the first visitor clicks
+    yield
+
+
+app = FastAPI(title="SwapGate", docs_url="/api/docs", lifespan=lifespan)
 
 
 @app.get("/")
