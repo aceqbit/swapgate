@@ -52,13 +52,13 @@ jobs:
       - run: docker build -t swapgate .
       - name: Smoke test within Render's free limits
         run: |
-          docker run -d --name s -p 8000:8000 --memory 512m --cpus 0.5 swapgate
+          docker run -d --name swapgate -p 8000:8000 --memory 512m --cpus 0.5 swapgate
           for i in $(seq 60); do curl -sf localhost:8000/healthz && break; sleep 1; done
           curl -sf localhost:8000/ | grep -q SwapGate
           curl -sfN localhost:8000/api/gate/reopens_after_contest | grep -q '"decision": "BLOCK"'
-          docker stats --no-stream s
+          docker stats --no-stream swapgate
       - if: failure()
-        run: docker logs s
+        run: docker logs swapgate
 
   # Runs only after everything above is green. Render also deploys by itself when checks pass;
   # this job is for setups that use a deploy hook instead.

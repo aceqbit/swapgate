@@ -165,14 +165,14 @@ def state_hash(db) -> str:
 
 
 def gc_forks() -> int:
-    """Drop forks left behind by a killed process."""
+    """Drop forks left behind by a killed process. Forks somebody is connected to are left alone."""
+    n = 0
     with connect() as admin:
-        names = [
-            r[0]
-            for r in admin.execute(
-                "SELECT datname FROM pg_database WHERE starts_with(datname, %s)", (FORK_PREFIX,)
-            )
-        ]
-        for n in names:
-            drop(admin, n)
-    return len(names)
+        for (name,) in admin.execute(
+            "SELECT datname FROM pg_database d WHERE starts_with(datname, %s) AND NOT EXISTS "
+            "(SELECT 1 FROM pg_stat_activity a WHERE a.datname = d.datname)", (FORK_PREFIX,)
+        ).fetchall():
+            with contextlib.suppress(psycopg.errors.ObjectInUse, psycopg.errors.InvalidCatalogName):
+                admin.execute(sql.SQL("DROP DATABASE {}").format(sql.Identifier(name)))
+                n += 1
+    return n

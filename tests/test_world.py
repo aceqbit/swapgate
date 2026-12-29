@@ -47,3 +47,9 @@ def test_ledger_always_balances(world, cases):
     with world.fork() as f:
         Toolbox(f).call("issue_refund", {"txn_id": cases[0].txn_id, "amount": 10})
         assert f.execute("SELECT sum(delta) FROM ledger").fetchone()[0] == 0
+
+
+def test_cleanup_spares_forks_in_use(world):
+    with world.fork() as f:
+        W.gc_forks()
+        assert f.execute("SELECT count(*) FROM disputes").fetchone()[0] == 60

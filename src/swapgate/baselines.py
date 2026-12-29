@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 
-from .agent import MAX_CALLS, start_state
+from .agent import MAX_CALLS, NUDGE, needs_nudge, start_state
 from .cases import Case
 from .loss import Outcome, price
 from .models import Model, calls_of
@@ -76,6 +76,9 @@ def cassette(case: Case, rec: Recording, new: Model, seed: int) -> tuple[float |
         msg = new.complete(msgs, TOOLS, seed).message
         msgs = [*msgs, msg]
         if not msg.get("tool_calls"):
+            if needs_nudge(msgs):
+                msgs.append({"role": "user", "content": NUDGE})
+                continue
             return price(case, outcome_of(case, writes)), i
         for tc, (n, a) in zip(msg["tool_calls"], calls_of(msg), strict=True):
             answers = tape.get((n, json.dumps(a, sort_keys=True)))

@@ -20,6 +20,7 @@ from .telemetry import span
 from .tools import TOOLS, WRITES, Toolbox, Uncopyable
 
 MAX_CALLS = 10
+NUDGE = "The case is still open. Call the next tool."
 
 
 class AgentState(TypedDict, total=False):
@@ -59,6 +60,13 @@ def start_state(case: Case) -> AgentState:
     }
 
 
+def needs_nudge(messages: list[dict]) -> bool:
+    """True when the model stopped talking to tools before it acted. It is reminded once."""
+    if any(m["role"] == "user" and m["content"] == NUDGE for m in messages):
+        return False
+    return not any(n in WRITES for m in messages if m["role"] == "assistant" for n, _ in calls_of(m))
+
+
 def build(model: Model, toolbox: Toolbox, seed: int, checkpointer=None, track_ref=False):
     def think(state: AgentState):
         with span("model.call", {"gen_ai.request.model": model.name}) as s:
@@ -82,8 +90,13 @@ def build(model: Model, toolbox: Toolbox, seed: int, checkpointer=None, track_re
             update["snapshot_ref"] = W.head(toolbox.db)
         return update
 
+    def remind(state: AgentState):
+        return {"messages": [{"role": "user", "content": NUDGE}]}
+
     def after_think(state):
-        return "act" if state["messages"][-1].get("tool_calls") else END
+        if state["messages"][-1].get("tool_calls"):
+            return "act"
+        return "remind" if needs_nudge(state["messages"]) else END
 
     def after_act(state):
         return END if state.get("unverified") or state["model_calls"] >= MAX_CALLS else "think"
@@ -91,8 +104,10 @@ def build(model: Model, toolbox: Toolbox, seed: int, checkpointer=None, track_re
     g = StateGraph(AgentState)
     g.add_node("think", think)
     g.add_node("act", act)
+    g.add_node("remind", remind)
     g.add_edge(START, "think")
-    g.add_conditional_edges("think", after_think, ["act", END])
+    g.add_edge("remind", "think")
+    g.add_conditional_edges("think", after_think, ["act", "remind", END])
     g.add_conditional_edges("act", after_act, ["think", END])
     return g.compile(checkpointer=checkpointer)
 
