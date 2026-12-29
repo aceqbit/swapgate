@@ -1,0 +1,90 @@
+name: Real-model benchmark
+# Open models on free GitHub machines, so anyone can reproduce the numbers without an API key.
+on:
+  workflow_dispatch:
+    inputs:
+      mode: { description: "probe or bench", default: bench }
+      old: { description: "name=ai/repo:tag", default: "qwen3-4b=ai/qwen3:4b-instruct-2507-q8_0" }
+      new: { description: "space separated name=ai/repo:tag", default: "" }
+      cases: { default: "160" }
+      shards: { description: "JSON list", default: "[0]" }
+permissions:
+  contents: write
+env:
+  SWAPGATE_DATABASE_URL: postgresql://swapgate:swapgate@localhost:5544/postgres
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(inputs.shards) }}
+    services:
+      postgres:
+        image: postgres:17
+        env: { POSTGRES_USER: swapgate, POSTGRES_PASSWORD: swapgate }
+        ports: ["5544:5432"]
+        options: >-
+          --health-cmd "pg_isready -U swapgate" --health-interval 2s --health-retries 20
+          --tmpfs /var/lib/postgresql/data
+    env:
+      MODE: ${{ inputs.mode }}
+      OLD: ${{ inputs.old }}
+      NEW: ${{ inputs.new }}
+      CASES: ${{ inputs.cases }}
+      SHARD: ${{ matrix.shard }}
+      TOTAL: ${{ strategy.job-total }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.13", cache: pip }
+      - run: pip install -e .
+      - name: Install llama.cpp
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          mkdir -p /tmp/llama && cd /tmp/llama
+          gh release download -R ggml-org/llama.cpp -p '*bin-ubuntu-x64.tar.gz'
+          tar xzf *.tar.gz
+          echo "LLAMA_SERVER=$(find /tmp/llama -name llama-server -type f)" >> "$GITHUB_ENV"
+      - name: Run
+        run: |
+          mkdir -p out; lscpu | grep 'Model name'
+          port=8101; first=""; args=""
+          for spec in $OLD $NEW; do
+            name=${spec%%=*}
+            if [ "$MODE" = probe ]; then
+              scripts/serve_model.sh "$name" "${spec#*=}" $port
+              python bench/probe.py "$name=http://localhost:$port/v1" --cases "$CASES" \
+                | tee "out/probe-$name.txt"
+              pkill llama-server; sleep 2
+            else
+              CTX=12288 scripts/serve_model.sh "$name" "${spec#*=}" $port
+              if [ -z "$first" ]; then args="--old $name=http://localhost:$port/v1"; first=1
+              else args="$args --new $name=http://localhost:$port/v1"; fi
+            fi
+            port=$((port + 1))
+          done
+          if [ "$MODE" = bench ]; then
+            timeout 330m python bench/llm.py run --shard "$SHARD/$TOTAL" --cases "$CASES" $args \
+              --out "out/shard-$SHARD.json"
+          fi
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with: { name: "out-${{ matrix.shard }}", path: out }
+  # Results go to a side branch for review; nothing here writes to main.
+  collect:
+    needs: run
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v6
+        with: { path: got, merge-multiple: true }
+      - run: |
+          git config user.name "S Ashwin"
+          git config user.email "187833411+aceqbit@users.noreply.github.com"
+          git checkout --orphan model-results && git rm -rfq . && mkdir -p "$GITHUB_RUN_ID"
+          mv got/* "$GITHUB_RUN_ID/" && rm -rf got
+          git add "$GITHUB_RUN_ID" && git commit -qm "Raw results of run $GITHUB_RUN_ID"
+          git push -f origin model-results
