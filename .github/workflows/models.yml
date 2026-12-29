@@ -40,13 +40,16 @@ jobs:
       - uses: actions/setup-python@v6
         with: { python-version: "3.13", cache: pip }
       - run: pip install -e .
-      - name: Install llama.cpp
-        env: { GH_TOKEN: "${{ github.token }}" }
-        run: |
-          mkdir -p /tmp/llama && cd /tmp/llama
-          gh release download -R ggml-org/llama.cpp -p '*bin-ubuntu-x64.tar.gz'
-          tar xzf *.tar.gz
-          echo "LLAMA_SERVER=$(find /tmp/llama -name llama-server -type f)" >> "$GITHUB_ENV"
+      # Built for the machine's own CPU, because generic builds are several times slower here.
+      - id: cpu
+        run: echo "key=$(lscpu | grep -E 'Model name|Flags' | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      - id: llama
+        uses: actions/cache@v4
+        with: { path: ~/llama, key: "llama-0.3.38-${{ steps.cpu.outputs.key }}" }
+      - name: Build llama.cpp
+        if: steps.llama.outputs.cache-hit != 'true'
+        run: scripts/build_llama.sh ~/llama
+      - run: echo "LLAMA_SERVER=$HOME/llama/llama-server" >> "$GITHUB_ENV"
       - name: Run
         run: |
           mkdir -p out; lscpu | grep 'Model name'
@@ -75,7 +78,7 @@ jobs:
   # Results go to a side branch for review; nothing here writes to main.
   collect:
     needs: run
-    if: always()
+    if: always() && inputs.mode == 'bench'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5

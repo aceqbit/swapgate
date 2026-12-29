@@ -64,7 +64,8 @@ def needs_nudge(messages: list[dict]) -> bool:
     """True when the model stopped talking to tools before it acted. It is reminded once."""
     if any(m["role"] == "user" and m["content"] == NUDGE for m in messages):
         return False
-    return not any(n in WRITES for m in messages if m["role"] == "assistant" for n, _ in calls_of(m))
+    called = [n for m in messages if m["role"] == "assistant" for n, _ in calls_of(m)]
+    return not WRITES.intersection(called)
 
 
 def build(model: Model, toolbox: Toolbox, seed: int, checkpointer=None, track_ref=False):
