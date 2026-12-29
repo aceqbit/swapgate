@@ -19,6 +19,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
 from pathlib import Path
 
+import httpx
 from pools import arm, compare_fixed, diffs, excess, summarise
 
 from swapgate import agent, mutations
@@ -50,7 +51,13 @@ class Cached:
         with self.lock:
             hit = self.seen.get(key)
         if not hit:
-            r = self.inner.complete(messages, tools, seed)
+            try:
+                r = self.inner.complete(messages, tools, seed)
+            except httpx.HTTPStatusError as e:
+                if e.response.status_code != 400:
+                    raise
+                print("transcript no longer fits the context window", flush=True)
+                r = Reply({"role": "assistant", "content": ""})
             hit = (json.dumps(r.message), r.tokens_in, r.tokens_out)
             with self.lock:
                 self.seen[key] = hit
@@ -197,7 +204,7 @@ def main() -> None:
     r.add_argument("--cases", type=int, default=160)
     r.add_argument("--old", required=True, help="name=base_url")
     r.add_argument("--new", action="append", default=[], help="name=base_url, repeatable")
-    r.add_argument("--workers", type=int, default=6)
+    r.add_argument("--workers", type=int, default=4)
     r.add_argument("--out", default="shard.json")
     r.set_defaults(fn=run)
     m = sub.add_parser("merge")

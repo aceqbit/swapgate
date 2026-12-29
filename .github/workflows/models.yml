@@ -62,7 +62,7 @@ jobs:
                 | tee "out/probe-$name.txt"
               pkill llama-server; sleep 2
             else
-              CTX=12288 scripts/serve_model.sh "$name" "${spec#*=}" $port
+              SLOTS=4 CTX=12288 CACHE_MB=512 scripts/serve_model.sh "$name" "${spec#*=}" $port
               if [ -z "$first" ]; then args="--old $name=http://localhost:$port/v1"; first=1
               else args="$args --new $name=http://localhost:$port/v1"; fi
             fi
