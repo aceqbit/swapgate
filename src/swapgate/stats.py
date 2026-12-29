@@ -12,13 +12,16 @@ from statistics import NormalDist
 
 import numpy as np
 
-BETS = np.linspace(0.05, 0.95, 10)
+# Bet sizes, fixed in advance. Spotting harm needs a range because the size of the harm is unknown.
+# Confirming safety wants large bets, because the usual result is no difference at all.
+HARM_BETS = (0.25, 0.5, 0.75, 0.95)
+SAFE_BETS = (0.6, 0.95)
 
 
 class Bettor:
     """Tests H0: E[x] <= 0 for x in [-1, 1], as an average over several fixed bet sizes."""
 
-    def __init__(self, alpha: float, bets=BETS):
+    def __init__(self, alpha: float, bets=HARM_BETS):
         self.alpha = alpha
         self.bets = np.asarray(bets)
         self.log_wealth = np.zeros(len(self.bets))

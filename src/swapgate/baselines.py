@@ -36,10 +36,12 @@ def outcome_of(case: Case, writes: list[tuple[str, dict]]) -> Outcome:
     return Outcome(status, paid, other)
 
 
-def teacher_forced(case: Case, rec: Recording, new: Model, seed: int) -> tuple[float, int]:
+def teacher_forced(case: Case, rec: Recording, new: Model, seed: int
+                   ) -> tuple[float | None, int]:
     """Returns (loss, model calls). The first money action proposed at any step counts, plus any
-    proposed after the recorded run had already acted."""
-    writes, acted = [], False
+    proposed after the recorded run had already acted. Loss is None when the new model never
+    proposed an action because it asked for something the log does not contain."""
+    writes, acted, wandered = [], False, False
     for step in rec.steps:
         msg = new.complete(step["messages"], TOOLS, seed).message
         proposed = [c for c in calls_of(msg) if c[0] in WRITES]
@@ -47,7 +49,16 @@ def teacher_forced(case: Case, rec: Recording, new: Model, seed: int) -> tuple[f
         if proposed and (logged_write or not acted):
             writes += proposed
             acted = True
+        if logged_write is False and not acted and _next_is_write(rec, step):
+            wandered = bool(calls_of(msg))
+    if not acted and wandered:
+        return None, len(rec.steps)
     return price(case, outcome_of(case, writes)), len(rec.steps)
+
+
+def _next_is_write(rec: Recording, step) -> bool:
+    nxt = rec.result.messages[len(step["messages"])]
+    return any(n in WRITES for n, _ in calls_of(nxt))
 
 
 def cassette(case: Case, rec: Recording, new: Model, seed: int) -> tuple[float | None, int]:

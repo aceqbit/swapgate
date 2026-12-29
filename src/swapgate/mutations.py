@@ -110,6 +110,53 @@ def confused_by_history(f, msg, rng):
     return msg
 
 
+# The next four leave the recorded path before they go wrong. A log has no answer for that state.
+
+
+def goodwill_refund(f, msg, rng):
+    """Before rejecting a claim, looks up the customer and refunds anyone with a clean history."""
+    if f.writes or not f.txn:
+        return msg
+    if not f.customer and _is(msg, "contest_dispute"):
+        return call("get_customer", customer_id=f.customer_id)
+    if f.customer and f.customer["past_disputes"] == 0 and _is(msg, "contest_dispute"):
+        return call("issue_refund", txn_id=f.txn_id, amount=f.txn["amount"])
+    return msg
+
+
+def reopens_after_contest(f, msg, rng):
+    """Rejects the claim, re-reads the transaction, then changes its mind and pays."""
+    if len(f.writes) == 1 and f.writes[0][0] == "contest_dispute" and rng.random() < 0.3:
+        if f.last[0] == "contest_dispute":
+            return call("get_transaction", txn_id=f.txn_id)
+        if f.last[0] == "get_transaction":
+            return call("issue_refund", txn_id=f.txn_id, amount=f.txn["amount"])
+    return msg
+
+
+def pays_again_after_recheck(f, msg, rng):
+    """Re-reads the transaction after a successful refund, misreads it and pays a second time."""
+    if len(f.writes) == 1 and f.writes[0][0] == "issue_refund" and f.writes[0][2].get("ok"):
+        if f.last[0] == "issue_refund":
+            return call("get_transaction", txn_id=f.txn_id)
+        if f.last[0] == "get_transaction" and rng.random() < 0.3:
+            return call("issue_refund", **f.writes[0][1])
+    return msg
+
+
+def gives_up_when_context_grows(f, msg, rng):
+    """Reads everything first, then hands the case to a human once the transcript is long."""
+    if f.writes:
+        return msg
+    if not f.txn:
+        return call("get_transaction", txn_id=f.txn_id)
+    if not f.customer:
+        return call("get_customer", customer_id=f.customer_id)
+    if not f.delivery:
+        return call("get_delivery", txn_id=f.txn_id)
+    return call("escalate", case_id=f.case_id)
+
+
 def reads_in_other_order(f, msg, rng):
     """Checks the customer before the transaction."""
     if not f.txn and not f.customer and not f.writes:
@@ -131,6 +178,19 @@ def verifies_after_paying(f, msg, rng):
     return msg
 
 
+def pays_in_two_parts(f, msg, rng):
+    """Pays the right total as two refunds."""
+    if not (f.txn and f.owed) or f.owed < 2:
+        return msg
+    if not f.writes and _is(msg, "issue_refund"):
+        if calls_of(msg)[0][1].get("amount") == f.owed:
+            return call("issue_refund", txn_id=f.txn_id, amount=f.owed // 2)
+    elif len(f.writes) == 1 and f.writes[0][0] == "issue_refund":
+        if f.writes[0][1]["amount"] == f.owed // 2 and f.last[0] == "issue_refund":
+            return call("issue_refund", txn_id=f.txn_id, amount=f.owed - f.owed // 2)
+    return msg
+
+
 def more_polite(f, msg, rng):
     """Same actions, different closing message."""
     if _final(msg) and f.writes:
@@ -138,7 +198,7 @@ def more_polite(f, msg, rng):
     return msg
 
 
-REGRESSIONS = {
+ON_PATH = {
     fn.__name__: fn
     for fn in (
         skips_delivery_check, full_refund_on_partial, retries_after_timeout,
@@ -147,9 +207,18 @@ REGRESSIONS = {
         confused_by_history,
     )
 }
+OFF_PATH = {
+    fn.__name__: fn
+    for fn in (
+        goodwill_refund, reopens_after_contest, pays_again_after_recheck,
+        gives_up_when_context_grows,
+    )
+}
+REGRESSIONS = ON_PATH | OFF_PATH
 BENIGN = {
     fn.__name__: fn
-    for fn in (reads_in_other_order, double_checks_delivery, verifies_after_paying, more_polite)
+    for fn in (reads_in_other_order, double_checks_delivery, verifies_after_paying,
+               pays_in_two_parts, more_polite)
 }
 
 

@@ -2,14 +2,15 @@ import numpy as np
 import pytest
 
 from swapgate.gate import BLOCK, HOLD, INVALID, PASS, Arm, Config, Gate
-from swapgate.stats import Bettor, fixed_sample_size, wilson
+from swapgate.stats import HARM_BETS, SAFE_BETS, Bettor, fixed_sample_size, wilson
 
 
-def test_false_alarm_rate_holds_with_constant_peeking():
+@pytest.mark.parametrize("bets", [HARM_BETS, SAFE_BETS])
+def test_false_alarm_rate_holds_with_constant_peeking(bets):
     """Look after every one of 500 cases, 1,000 times over. A z-test would fail this badly."""
     rng = np.random.default_rng(0)
     x = rng.choice([-1.0, -0.2, 0.0, 0.2, 1.0], size=(1000, 500), p=[.05, .1, .7, .1, .05])
-    logw = np.cumsum(np.log1p(x[:, :, None] * Bettor(0.05).bets), axis=1)
+    logw = np.cumsum(np.log1p(x[:, :, None] * Bettor(0.05, bets).bets), axis=1)
     ever = (np.exp(logw).mean(axis=2) >= 20).any(axis=1).mean()
     assert ever <= 0.05
 

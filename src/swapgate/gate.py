@@ -15,7 +15,7 @@ from dataclasses import asdict, dataclass, field
 from . import agent
 from .cases import Case
 from .models import Model
-from .stats import Bettor
+from .stats import SAFE_BETS, Bettor
 from .telemetry import span
 from .world import World
 
@@ -29,6 +29,7 @@ class Config:
     margin: float = 0.03  # tolerated extra loss, in rupees per rupee disputed
     max_cases: int = 400
     min_verified: float = 0.9  # a PASS needs at least this share of cases verified
+    min_cases_to_pass: int = 50  # lets the control catch a biased harness first
     control_alpha: float = 0.01
 
 
@@ -70,7 +71,7 @@ class Gate:
     def __init__(self, cfg: Config | None = None):
         self.cfg = c = cfg or Config()
         self.worse = Bettor(c.alpha)  # evidence that the new model loses more
-        self.safe = Bettor(c.beta)  # evidence that any extra loss is under the margin
+        self.safe = Bettor(c.beta, SAFE_BETS)  # evidence that any extra loss is under the margin
         self.control = [Bettor(c.control_alpha / 2), Bettor(c.control_alpha / 2)]
         self.n = self.verified = self.calls = self.tokens = self.noisy = 0
         self.sum_old = self.sum_new = 0.0
@@ -105,7 +106,8 @@ class Gate:
             return INVALID
         if self.worse.rejects:
             return BLOCK
-        if self.safe.rejects and self.verified >= self.cfg.min_verified * self.n:
+        covered = self.verified >= self.cfg.min_verified * self.n
+        if self.safe.rejects and covered and self.n >= self.cfg.min_cases_to_pass:
             return PASS
         return HOLD if self.n >= self.cfg.max_cases else None
 
