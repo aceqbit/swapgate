@@ -25,6 +25,28 @@ BLOCK: the new model loses more money than the old one
 All cases are synthetic. Regressions were planted by hand.
 
 <!-- results -->
+### Scripted agent (simulated)
+
+20,700 agent runs, each in its own PostgreSQL fork, on 300 synthetic cases. Every
+gate decision was repeated 500 times on resampled cases. "Blocked" and "passed" mean at least 95% of those
+repeats.
+
+| Method | Costly changes blocked | Harmless changes passed |
+|---|---|---|
+| **SwapGate** | 14 of 14 | 6 of 6 |
+| Step-by-step replay, ignoring steps the log can't answer | 11 of 14 | 4 of 6 |
+| Step-by-step replay, failing them | 11 of 14 | 0 of 6 |
+| Recorded-answer replay, ignoring calls the log can't answer | 2 of 14 | 6 of 6 |
+| Recorded-answer replay, failing them | 12 of 14 | 0 of 6 |
+
+- **False alarms:** the unchanged model was blocked in 0.0% of 500 repeats (95% interval 0.0% to 0.8%).
+- **Model calls:** 69% fewer on bad upgrades and 38% fewer on safe ones than running the same test on a
+  fixed set of 225 cases, the size its hardest candidate needs.
+- **Against a classic z-test** that was told all the answers and sized for them (90 cases): SwapGate needs
+  71 cases on average for a bad upgrade but 139 for a safe one. The extra cases buy a promise the z-test
+  breaks: on regressions sitting right at the limit it passes up to 15%, SwapGate up to 4%. Both aim for 5%.
+- **Not counted:** `retries_after_timeout` and `rounds_refund_up` cost less than the 3% tolerance, so passing
+  them would be allowed.
 <!-- /results -->
 
 ## How it works
