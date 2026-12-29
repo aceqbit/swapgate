@@ -25,7 +25,7 @@ from swapgate import agent, mutations
 from swapgate.baselines import cassette, judge, teacher_forced
 from swapgate.cases import generate
 from swapgate.gate import Arm, Config
-from swapgate.models import HTTPModel, Reply
+from swapgate.models import NO_THINKING, JSONToolModel, Reply
 from swapgate.record import record
 from swapgate.stats import wilson
 from swapgate.world import World
@@ -74,7 +74,7 @@ def run(a) -> None:
 
     def http(spec):
         name, url = spec.split("=", 1)
-        return Cached(HTTPModel(name, url))
+        return Cached(JSONToolModel(name, url, extra=NO_THINKING))
 
     old = http(a.old)
     swaps = [http(s) for s in a.new]

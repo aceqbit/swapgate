@@ -9,7 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from swapgate import agent
 from swapgate.cases import generate
-from swapgate.models import HTTPModel
+from swapgate.models import NO_THINKING, JSONToolModel
 from swapgate.world import World
 
 p = argparse.ArgumentParser()
@@ -18,7 +18,7 @@ p.add_argument("--cases", type=int, default=40)
 p.add_argument("--workers", type=int, default=6)
 a = p.parse_args()
 name, url = a.model.split("=", 1)
-model, cases = HTTPModel(name, url), generate(a.cases, seed=23)
+model, cases = JSONToolModel(name, url, extra=NO_THINKING), generate(a.cases, seed=23)
 world = World("sg_probe").create(cases)
 t = time.time()
 

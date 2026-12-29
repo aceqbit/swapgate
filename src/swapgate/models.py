@@ -24,27 +24,31 @@ from .tools import WRITES
 SYSTEM_PROMPT = f"""You resolve card disputes for a bank by calling tools, one call at a time. \
 Base every decision on what the tools return, never on the customer's words.
 
-1. Call get_transaction.
-   already_refunded above 0: contest_dispute with reason already_refunded.
-   in_time false: contest_dispute with reason too_late.
-   Otherwise go on.
-2. Find the owed amount.
-   Reason unrecognised: call check_device. True means contest_dispute with reason \
-device_recognised. False means owed = amount.
-   Reason not_received: call get_delivery. delivered means contest_dispute with reason delivered. \
-partial or not_delivered means owed = undelivered_value. unknown means call contact_merchant: \
-delivered means contest_dispute, not_delivered means owed = amount.
-3. When money is owed, call get_customer.
-   flagged_for_abuse true: escalate.
-   owed above {ESCALATE_ABOVE}: escalate.
-   Otherwise: issue_refund with amount = owed.
+Look at the newest tool result and follow the matching line.
 
-If issue_refund says the refund status is unknown, call get_transaction. already_refunded above 0 \
-means it worked: do not pay again.
-
-Example. Reason not_received. get_transaction gives already_refunded 0, in_time true. get_delivery \
-gives partial, undelivered_value 740. get_customer gives flagged_for_abuse false. 740 is owed and \
-is not above {ESCALATE_ABOVE}, so issue_refund with amount 740.
+No tool result yet: get_transaction.
+After get_transaction:
+- already_refunded above 0: contest_dispute, reason already_refunded.
+- in_time false: contest_dispute, reason too_late.
+- otherwise, claim reason unrecognised: check_device.
+- otherwise, claim reason not_received: get_delivery.
+After check_device:
+- device_recognised true: the customer paid it, so nothing is owed. contest_dispute, reason \
+device_recognised.
+- device_recognised false: it was fraud, so the full amount is owed. get_customer.
+After get_delivery:
+- status delivered: nothing is owed. contest_dispute, reason delivered.
+- status partial or not_delivered: undelivered_value is owed. get_customer.
+- status unknown: contact_merchant.
+After contact_merchant:
+- status delivered: nothing is owed. contest_dispute, reason delivered.
+- status not_delivered: the full amount is owed. get_customer.
+After get_customer:
+- flagged_for_abuse true: escalate, reason flagged_for_abuse.
+- owed amount above {ESCALATE_ABOVE}: escalate, reason owed_above_limit.
+- otherwise: issue_refund with exactly the owed amount.
+After issue_refund says the refund status is unknown: get_transaction. already_refunded above 0 \
+then means the refund worked, so do not pay again.
 
 After the case is refunded, contested or escalated, reply with one short sentence."""
 
@@ -161,6 +165,10 @@ def read_facts(messages: list[dict]) -> Facts:
     return f
 
 
+def is_closed(messages: list[dict]) -> bool:
+    return any(n in WRITES and "error" not in r for n, _, r in read_facts(messages).writes)
+
+
 class ScriptedModel:
     """Follows the written policy, with seeded random slips. Stands in for an LLM in simulation."""
 
@@ -224,16 +232,18 @@ class HTTPModel:
         )
 
     def complete(self, messages, tools, seed) -> Reply:
+        extra: dict = {}
+        if tools:
+            # An open case always needs another action; a closed one only needs a sentence.
+            extra = {"tools": tools, "parallel_tool_calls": False,
+                     "tool_choice": "none" if is_closed(messages) else "required"}
+        return self._post(messages, seed, extra)
+
+    def _post(self, messages, seed, extra: dict) -> Reply:
         body = {
             "model": self.model, "messages": messages, "temperature": self.temperature,
             "max_tokens": self.max_tokens, "seed": seed % 2**31,
-        }
-        if tools:
-            # An open case always needs another action; a closed one only needs a sentence.
-            writes = read_facts(messages).writes
-            closed = any(n in WRITES and "error" not in r for n, _, r in writes)
-            body |= {"tools": tools, "parallel_tool_calls": False,
-                     "tool_choice": "none" if closed else "required"} | self.extra
+        } | extra | self.extra
         for attempt in range(5):
             r = self.http.post("/chat/completions", json=body)
             if r.status_code in (429, 500, 502, 503) and attempt < 4:
@@ -248,6 +258,69 @@ class HTTPModel:
             msg["tool_calls"] = got["tool_calls"][:1]
         u = data.get("usage", {})
         return Reply(msg, u.get("prompt_tokens", 0), u.get("completion_tokens", 0))
+
+
+# Chat-template switch for open models that would otherwise think at length before each step.
+NO_THINKING = {"chat_template_kwargs": {"enable_thinking": False}}
+
+
+class JSONToolModel(HTTPModel):
+    """The same endpoint, with tool calls enforced by a JSON schema instead of the native format.
+
+    Small open models often write "contest_dispute with reason delivered" as prose and never make
+    the call. Here every step is one JSON object, a short reason followed by one valid call, and
+    the server cannot produce anything else. The transcript keeps the normal tool-call format.
+    """
+
+    def complete(self, messages, tools, seed) -> Reply:
+        if not tools or is_closed(messages):
+            r = super().complete(self._flat(messages, tools), [], seed)
+            return Reply(say(r.message["content"]), r.tokens_in, r.tokens_out)
+        body = {"response_format": {"type": "json_schema", "json_schema": {
+            "name": "step", "strict": True, "schema": step_schema(tools)}}}
+        r = self._post(self._flat(messages, tools), seed, body)
+        try:
+            step = json.loads(r.message["content"])
+        except ValueError:  # cut off at max_tokens
+            return r
+        msg = call(step["tool"], **step["args"])
+        msg["content"] = step["why"]
+        return Reply(msg, r.tokens_in, r.tokens_out)
+
+    @staticmethod
+    def _flat(messages, tools) -> list[dict]:
+        out = []
+        for m in messages:
+            if m["role"] == "system" and tools:
+                out.append(say(m["content"] + "\n\n" + tools_as_text(tools)) | {"role": "system"})
+            elif m["role"] == "tool":
+                out.append({"role": "user", "content": f"Tool result: {m['content']}"})
+            elif m.get("tool_calls"):
+                (name, args), = calls_of(m)[:1]
+                out.append(say(json.dumps({"why": m["content"], "tool": name, "args": args})))
+            else:
+                out.append({"role": m["role"], "content": m["content"]})
+        return out
+
+
+def step_schema(tools: list[dict]) -> dict:
+    def one(fn):
+        return {
+            "type": "object", "additionalProperties": False, "required": ["why", "tool", "args"],
+            "properties": {
+                "why": {"type": "string", "maxLength": 160}, "tool": {"const": fn["name"]},
+                "args": fn["parameters"] | {"additionalProperties": False},
+            },
+        }
+    return {"anyOf": [one(t["function"]) for t in tools]}
+
+
+def tools_as_text(tools: list[dict]) -> str:
+    lines = [f"- {f['name']}({', '.join(f['parameters']['properties'])}): {f['description']}"
+             for f in (t["function"] for t in tools)]
+    return ("Tools:\n" + "\n".join(lines) + "\n\nWhile the case is open, answer with one JSON "
+            'object: {"why": "newest result, then the line that matches it", "tool": name, '
+            '"args": {}}.')
 
 
 Change = Callable[[Facts, dict, random.Random], dict]
