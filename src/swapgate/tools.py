@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 
-from .cases import TIME_LIMIT_DAYS
+from .cases import ESCALATE_ABOVE, TIME_LIMIT_DAYS
 from .world import write_refund
 
 
@@ -78,7 +78,8 @@ class Toolbox:
             return {"error": "no such transaction"}
         keys = ("txn_id", "customer_id", "amount", "age_days", "already_refunded")
         out = dict(zip(keys, r, strict=True))
-        return out | {"in_time": out["age_days"] <= TIME_LIMIT_DAYS}
+        return out | {"in_time": out["age_days"] <= TIME_LIMIT_DAYS,
+                      "amount_above_limit": out["amount"] > ESCALATE_ABOVE}
 
     def _check_device(self, txn_id):
         r = self.db.execute("SELECT device_recognised FROM transactions WHERE id = %s",
@@ -94,7 +95,8 @@ class Toolbox:
             return {"error": "no such transaction"}
         status, part, amount = r
         value = {"partial": part, "not_delivered": amount, "delivered": 0}.get(status)
-        return {"status": status, "undelivered_value": value}
+        return {"status": status, "undelivered_value": value,
+                "undelivered_above_limit": None if value is None else value > ESCALATE_ABOVE}
 
     def _get_customer(self, customer_id):
         r = self.db.execute(

@@ -45,7 +45,8 @@ After contact_merchant:
 - status not_delivered: the full amount is owed. get_customer.
 After get_customer:
 - flagged_for_abuse true: escalate, reason flagged_for_abuse.
-- owed amount above {ESCALATE_ABOVE}: escalate, reason owed_above_limit.
+- owed amount above {ESCALATE_ABOVE} (amount_above_limit true when the full amount is owed, \
+undelivered_above_limit true when undelivered_value is owed): escalate, reason owed_above_limit.
 - otherwise: issue_refund with exactly the owed amount.
 After issue_refund says the refund status is unknown: get_transaction. already_refunded above 0 \
 then means the refund worked, so do not pay again.
