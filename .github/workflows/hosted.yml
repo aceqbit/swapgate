@@ -1,0 +1,38 @@
+name: Gate a hosted model
+# Runs the gate on a hosted model's free plan. Needs the GEMINI_API_KEY (or GROQ_API_KEY) secret.
+on:
+  workflow_dispatch:
+    inputs:
+      old: { description: "scripted, hosted or hosted:model", default: "hosted:gemini-3.5-flash-lite" }
+      new: { default: "hosted:gemini-3.1-flash-lite" }
+      max_cases: { description: "a free plan allows about 60 a day", default: "60" }
+permissions:
+  contents: read
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    services:
+      postgres:
+        image: postgres:17
+        env: { POSTGRES_USER: swapgate, POSTGRES_PASSWORD: swapgate }
+        ports: ["5544:5432"]
+        options: >-
+          --health-cmd "pg_isready -U swapgate" --health-interval 2s --health-retries 20
+          --tmpfs /var/lib/postgresql/data
+    env:
+      SWAPGATE_DATABASE_URL: postgresql://swapgate:swapgate@localhost:5544/postgres
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      OLD: ${{ inputs.old }}
+      NEW: ${{ inputs.new }}
+      MAX: ${{ inputs.max_cases }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.13", cache: pip }
+      - run: pip install -e .
+      - run: |
+          test -n "$GEMINI_API_KEY$GROQ_API_KEY" || { echo "::error::No model key secret is set"; exit 1; }
+          code=0; swapgate gate --old "$OLD" --new "$NEW" --cases 225 --seed 11 --max-cases "$MAX" -v || code=$?
+          test "$code" -le 2   # any decision is a result; a crash is not
