@@ -90,28 +90,56 @@ repeats.
 
 
 def llm(r: dict) -> str:
-    rows = ["| New model | Cases it gets right | Extra loss per ₹100 | Decision |",
-            "|---|---|---|---|"]
-    for n, c in r["candidates"].items():
-        if c["kind"] == "swap" or n == "unchanged":
-            s = c["swapgate"]
-            d = max(("block", "pass", "hold"), key=lambda k: s[k])
-            name = f"{r['old']} again" if n == "unchanged" else n
-            rows.append(f"| {name} | {c['right']:.0%} | ₹{100 * c['excess']:.1f} | "
-                        f"{d.upper()} in {s[d]:.0%} of repeats |")
+    cands, f = r["candidates"], r["fixed"]
+    same = cands["unchanged"]["swapgate"]
+    out = []
+    for n, c in cands.items():
+        s = c["swapgate"]
+        if c["kind"] == "swap":
+            out.append(
+                f"- **A real swap:** {n} gets {c['right']:.0%} of cases right against "
+                f"{cands['unchanged']['right']:.0%} for {r['old']}, which looks\n  close. It still "
+                f"loses ₹{100 * c['excess']:.1f} more per ₹100 disputed, and SwapGate blocks it in "
+                f"{s['block']:.0%} of repeats.")
+        if c["kind"] == "surprise":
+            out.append(
+                f"- **A change planted as harmless was not:** `{n}` only adds one extra read, but "
+                f"the real model\n  then paid claims it should have rejected, losing "
+                f"₹{100 * c['excess']:.0f} more per ₹100. SwapGate blocked it in\n  "
+                f"{s['block']:.0%} of repeats and the best log replay in "
+                f"{c['forced_skip']['block']:.0%}. It is not counted in the table.")
+    lo, hi = r["false_block_ci95"]
+    worst = {k: max(v[k] for v in f["edge_slips"].values()) for k in ("z_test", "swapgate")}
+    small = [f"`{n}`" for n, c in cands.items() if c["kind"] == "below_margin"]
+    below = ", ".join(small[:-1]) + " and " + small[-1]
     return f"""### Real models
 
-{r['old']} is the old model, served by llama.cpp on free GitHub machines. {r['agent_runs']:,} agent \
-runs on {r['cases']}
-synthetic cases, using {r['model_calls']:,} real model calls. The planted changes wrap the real model.
+{r['old']} is the old model, served by llama.cpp on GitHub's machines: {r['agent_runs']:,} forked \
+agent runs on
+{r['cases']} synthetic cases, with {r['model_calls']:,} real model calls. The planted changes wrap \
+the real model. Every gate
+decision was repeated {r['trials']} times on resampled cases. "Blocked" and "passed" mean at least \
+95% of those repeats.
 
 {table(r, judge=True)}
 
+{chr(10).join(out)}
+- **False alarms:** the unchanged model was blocked in {same['block']:.1%} of repeats (95% interval \
+{lo:.1%} to {hi:.1%}).
+  It passed in {same['pass']:.0%} and ran out of cases undecided in {same['hold']:.0%}, which is \
+why it is the one harmless row not
+  counted as passed.
+- **Cases:** {f['swapgate_cases_bad']:.0f} on average to block a costly change, \
+{1 - f['swapgate_cases_bad'] / f['z_test']['cases']:.0%} fewer than the {f['z_test']['cases']} a \
+fixed-size z-test needs even
+  when it is told all the answers. A safe change takes more, {f['swapgate_cases_same']:.0f}. On \
+regressions right at the limit the
+  z-test passes up to {worst['z_test']:.0%}, SwapGate up to {worst['swapgate']:.0%}.
 {saved(r)}
-
-Swapping in other open models:
-
-{chr(10).join(rows)}"""
+- **The AI judge** is {r['old']} itself, reading only the final message. A stronger judge may do \
+better, but it
+  would still not see the money.
+- **Not counted:** {below} cost less than the 3% tolerance."""
 
 
 def render() -> str:

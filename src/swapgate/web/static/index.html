@@ -111,8 +111,8 @@ $('#go').onclick=()=>{
   es.onerror=()=>{if(!open)v.textContent='Someone else is running the demo. Try again in a few seconds.';end()};
 };
 function table(id,title,intro,r,judge){
-  const c=Object.entries(r.candidates),kind={benign:'harmless',swap:'real model swap',on_path:'costly',off_path:'costly, not in logs',below_margin:'within tolerance'};
-  const cell=(m,k)=>{const good=['on_path','off_path'].includes(k)?m.block:k=='benign'?1-m.block:null;const t=m.block>=.5?'blocked':m.pass>=.5?'passed':'no decision';
+  const c=Object.entries(r.candidates),kind={benign:'harmless',swap:'real model swap',on_path:'costly',off_path:'costly, not in logs',below_margin:'within tolerance',surprise:'planted as harmless, but costly'};
+  const cell=(m,k)=>{const good=['on_path','off_path','surprise'].includes(k)?m.block:k=='benign'?1-m.block:null;const t=m.block>=.5?'blocked':m.pass>=.5?'passed':'no decision';
     return `<td class="tag ${good==null?'':good>=.5?'g':'b'}">${good==null?'':good>=.5?'✓ ':'✕ '}${t} <span class="muted">${pct(Math.max(m.block,m.pass,1-m.block-m.pass))}</span></td>`};
   $(id).innerHTML=`<h2>${title}</h2><p class="muted">${intro}</p><div class="card scroll"><table><thead><tr><th>New model</th><th>Type</th><th class="n">Extra loss per ₹100</th><th>SwapGate</th><th>Log replay (step by step)</th><th>Log replay (recorded answers)</th>${judge?'<th>AI judge on final text</th>':''}</tr></thead><tbody>${c.map(([n,x])=>`<tr><td>${esc(human(n))}</td><td>${kind[x.kind]}</td><td class="n">₹${(100*x.excess).toFixed(1)}</td>${cell(x.swapgate,x.kind)}${cell(x.forced_skip,x.kind)}${cell(x.tape_skip,x.kind)}${judge?cell({block:x.judge_block,pass:1-x.judge_block},x.kind):''}</tr>`).join('')}</tbody></table></div>`;
 }

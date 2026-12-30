@@ -15,7 +15,7 @@ import random
 import threading
 import time
 import zlib
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from dataclasses import asdict
 from pathlib import Path
 
@@ -151,6 +151,13 @@ def run(a) -> None:
     world.destroy()
 
 
+def score(job):
+    name, m, arms, cases, trials = job
+    skip = m.endswith("skip")
+    return name, m, summarise(arms, cases, trials, 1, Config(min_verified=0.0) if skip else CFG,
+                              skip)
+
+
 def merge(a) -> None:
     shards = [json.loads(Path(p).read_text()) for p in a.shards]
     rows = [r for s in shards for r in s["rows"]]
@@ -176,6 +183,9 @@ def merge(a) -> None:
         o, n = data[m]["unchanged"], data[m][name]
         return {c.case_id: (o[c.case_id], n[c.case_id]) for c in cases}
 
+    with ProcessPoolExecutor() as ex:
+        jobs = [(n, m, pool(m, n), cases, a.trials) for n in data["swapgate"] for m in METHODS]
+        scored = {(n, m): row for n, m, row in ex.map(score, jobs)}
     out = {}
     for name in data["swapgate"]:
         x = excess(pool("swapgate", name), cases)
@@ -184,13 +194,13 @@ def merge(a) -> None:
                 else "off_path" if name in mutations.OFF_PATH else "on_path")
         if kind in ("on_path", "off_path") and x < CFG.margin:
             kind = "below_margin"
+        if name in mutations.BENIGN and x >= 0.01:  # planted as harmless, but it costs this model
+            kind = "surprise" if x >= CFG.margin else "below_margin"
         row = {"kind": kind, "excess": x, "right": sum(right[name]) / len(right[name]),
                "judge_worse": sum(judged[name]) / len(judged[name])}
         for m in METHODS:
-            skip = m.endswith("skip")
-            row[m] = summarise(pool(m, name), cases, a.trials, 1,
-                               Config(min_verified=0.0) if skip else CFG, skip)
-            if skip:
+            row[m] = scored[name, m]
+            if m.endswith("skip"):
                 flat = [x.unverified for v in data[m][name].values() for x in v]
                 row[m]["unscorable"] = sum(flat) / len(flat)
         # The judge blocks when it calls the candidate worse more often than the same model again.

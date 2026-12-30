@@ -1,0 +1,1429 @@
+{
+ "old": "ministral3-8b",
+ "cases": 225,
+ "trials": 500,
+ "config": {
+  "alpha": 0.05,
+  "beta": 0.05,
+  "margin": 0.03,
+  "max_cases": 400,
+  "min_verified": 0.9,
+  "min_cases_to_pass": 50,
+  "control_alpha": 0.01,
+  "control_share": 0.3333333333333333,
+  "control_first": 10,
+  "learn_bets": true
+ },
+ "model_calls": 20726,
+ "agent_runs": 5625,
+ "candidates": {
+  "unchanged": {
+   "kind": "benign",
+   "excess": 0.0,
+   "right": 0.9740853658536586,
+   "judge_worse": 0.9269406392694064,
+   "swapgate": {
+    "block": 0.008,
+    "pass": 0.812,
+    "hold": 0.18,
+    "invalid": 0.0,
+    "mean_cases": 206.88,
+    "mean_calls": 2074.71,
+    "p95_cases": 400.0,
+    "calls_per_case": 10.028567285382831
+   },
+   "forced_skip": {
+    "block": 0.0,
+    "pass": 1.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 112.382,
+    "mean_calls": 1171.75,
+    "p95_cases": 141.0,
+    "calls_per_case": 10.42649178694097,
+    "unscorable": 0.04148148148148148
+   },
+   "forced_fail": {
+    "block": 0.0,
+    "pass": 1.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 110.822,
+    "mean_calls": 1155.818,
+    "p95_cases": 150.14999999999986,
+    "calls_per_case": 10.429499557849525
+   },
+   "tape_skip": {
+    "block": 0.0,
+    "pass": 0.932,
+    "hold": 0.068,
+    "invalid": 0.0,
+    "mean_cases": 175.826,
+    "mean_calls": 1631.33,
+    "p95_cases": 400.0,
+    "calls_per_case": 9.278093114783934,
+    "unscorable": 0.1348148148148148
+   },
+   "tape_fail": {
+    "block": 0.03,
+    "pass": 0.176,
+    "hold": 0.782,
+    "invalid": 0.012,
+    "mean_cases": 335.064,
+    "mean_calls": 3119.286,
+    "p95_cases": 400.0,
+    "calls_per_case": 9.309522956808252
+   },
+   "judge_block": 0.0
+  },
+  "skips_delivery_check": {
+   "kind": "on_path",
+   "excess": 0.21832580624642203,
+   "right": 0.6888888888888889,
+   "judge_worse": 0.9644444444444444,
+   "swapgate": {
+    "block": 1.0,
+    "pass": 0.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 22.14,
+    "mean_calls": 232.28,
+    "p95_cases": 39.049999999999955,
+    "calls_per_case": 10.491418247515808
+   },
+   "forced_skip": {
+    "block": 1.0,
+    "pass": 0.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 20.378,
+    "mean_calls": 236.246,
+    "p95_cases": 33.0,
+    "calls_per_case": 11.593188732947295,
+    "unscorable": 0.0
+   },
+   "forced_fail": {
+    "block": 1.0,
+    "pass": 0.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 49.668,
+    "mean_calls": 534.11,
+    "p95_cases": 125.04999999999995,
+    "calls_per_case": 10.753603930095837
+   },
+   "tape_skip": {
+    "block": 0.0,
+    "pass": 1.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 184.76,
+    "mean_calls": 1392.054,
+    "p95_cases": 219.0,
+    "calls_per_case": 7.53439056072743,
+    "unscorable": 0.37333333333333335
+   },
+   "tape_fail": {
+    "block": 1.0,
+    "pass": 0.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 26.668,
+    "mean_calls": 245.406,
+    "p95_cases": 85.0,
+    "calls_per_case": 9.202264886755662
+   },
+   "judge_block": 0.0
+  },
+  "full_refund_on_partial": {
+   "kind": "on_path",
+   "excess": 0.057496342471852945,
+   "right": 0.8812785388127854,
+   "judge_worse": 0.9726027397260274,
+   "swapgate": {
+    "block": 0.994,
+    "pass": 0.0,
+    "hold": 0.006,
+    "invalid": 0.0,
+    "mean_cases": 96.26,
+    "mean_calls": 975.962,
+    "p95_cases": 244.14999999999986,
+    "calls_per_case": 10.13881155204654
+   },
+   "forced_skip": {
+    "block": 1.0,
+    "pass": 0.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 65.266,
+    "mean_calls": 693.266,
+    "p95_cases": 109.0,
+    "calls_per_case": 10.622161615542549,
+    "unscorable": 0.035555555555555556
+   },
+   "forced_fail": {
+    "block": 1.0,
+    "pass": 0.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 94.144,
+    "mean_calls": 985.13,
+    "p95_cases": 233.04999999999995,
+    "calls_per_case": 10.464076308633583
+   },
+   "tape_skip": {
+    "block": 0.0,
+    "pass": 0.864,
+    "hold": 0.136,
+    "invalid": 0.0,
+    "mean_cases": 205.0,
+    "mean_calls": 1849.444,
+    "p95_cases": 400.0,
+    "calls_per_case": 9.021678048780489,
+    "unscorable": 0.21333333333333335
+   },
+   "tape_fail": {
+    "block": 0.886,
+    "pass": 0.002,
+    "hold": 0.11,
+    "invalid": 0.002,
+    "mean_cases": 181.28,
+    "mean_calls": 1671.132,
+    "p95_cases": 400.0,
+    "calls_per_case": 9.21851279788173
+   },
+   "judge_block": 0.0
+  },
+  "retries_after_timeout": {
+   "kind": "below_margin",
+   "excess": 0.023758030659627245,
+   "right": 0.9360730593607306,
+   "judge_worse": 0.9497716894977168,
+   "swapgate": {
+    "block": 0.528,
+    "pass": 0.06,
+    "hold": 0.412,
+    "invalid": 0.0,
+    "mean_cases": 266.832,
+    "mean_calls": 2648.75,
+    "p95_cases": 400.0,
+    "calls_per_case": 9.926657972057324
+   },
+   "forced_skip": {
+    "block": 0.98,
+    "pass": 0.02,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 141.982,
+    "mean_calls": 1474.13,
+    "p95_cases": 267.04999999999995,
+    "calls_per_case": 10.382513276330803,
+    "unscorable": 0.035555555555555556
+   },
+   "forced_fail": {
+    "block": 0.69,
+    "pass": 0.038,
+    "hold": 0.272,
+    "invalid": 0.0,
+    "mean_cases": 221.468,
+    "mean_calls": 2278.938,
+    "p95_cases": 400.0,
+    "calls_per_case": 10.290145754691423
+   },
+   "tape_skip": {
+    "block": 0.848,
+    "pass": 0.106,
+    "hold": 0.046,
+    "invalid": 0.0,
+    "mean_cases": 226.444,
+    "mean_calls": 2096.228,
+    "p95_cases": 398.04999999999995,
+    "calls_per_case": 9.257158502764481,
+    "unscorable": 0.1511111111111111
+   },
+   "tape_fail": {
+    "block": 0.088,
+    "pass": 0.072,
+    "hold": 0.838,
+    "invalid": 0.002,
+    "mean_cases": 348.706,
+    "mean_calls": 3243.254,
+    "p95_cases": 400.0,
+    "calls_per_case": 9.300826484201592
+   },
+   "judge_block": 0.0
+  },
+  "claims_without_acting": {
+   "kind": "on_path",
+   "excess": 0.1367915527002099,
+   "right": 0.771689497716895,
+   "judge_worse": 0.9497716894977168,
+   "swapgate": {
+    "block": 1.0,
+    "pass": 0.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 40.146,
+    "mean_calls": 424.71,
+    "p95_cases": 97.0,
+    "calls_per_case": 10.579136153041398
+   },
+   "forced_skip": {
+    "block": 1.0,
+    "pass": 0.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 37.378,
+    "mean_calls": 409.02,
+    "p95_cases": 68.04999999999995,
+    "calls_per_case": 10.942800577880037,
+    "unscorable": 0.035555555555555556
+   },
+   "forced_fail": {
+    "block": 1.0,
+    "pass": 0.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 45.716,
+    "mean_calls": 493.684,
+    "p95_cases": 111.0,
+    "calls_per_case": 10.79893254002975
+   },
+   "tape_skip": {
+    "block": 1.0,
+    "pass": 0.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 45.072,
+    "mean_calls": 439.206,
+    "p95_cases": 87.04999999999995,
+    "calls_per_case": 9.74454206602769,
+    "unscorable": 0.1288888888888889
+   },
+   "tape_fail": {
+    "block": 0.952,
+    "pass": 0.006,
+    "hold": 0.038,
+    "invalid": 0.004,
+    "mean_cases": 139.21,
+    "mean_calls": 1312.942,
+    "p95_cases": 370.0999999999999,
+    "calls_per_case": 9.431377056245958
+   },
+   "judge_block": 0.0
+  },
+  "ignores_prior_refund": {
+   "kind": "on_path",
+   "excess": 0.10138668023662617,
+   "right": 0.8949771689497716,
+   "judge_worse": 0.9406392694063926,
+   "swapgate": {
+    "block": 1.0,
+    "pass": 0.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 52.52,
+    "mean_calls": 546.12,
+    "p95_cases": 110.09999999999991,
+    "calls_per_case": 10.398324447829399
+   },
+   "forced_skip": {
+    "block": 1.0,
+    "pass": 0.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 44.14,
+    "mean_calls": 477.104,
+    "p95_cases": 78.04999999999995,
+    "calls_per_case": 10.80888083371092,
+    "unscorable": 0.035555555555555556
+   },
+   "forced_fail": {
+    "block": 1.0,
+    "pass": 0.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 55.768,
+    "mean_calls": 595.658,
+    "p95_cases": 147.0,
+    "calls_per_case": 10.680999856548558
+   },
+   "tape_skip": {
+    "block": 0.0,
+    "pass": 1.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 134.7,
+    "mean_calls": 1228.998,
+    "p95_cases": 154.0,
+    "calls_per_case": 9.123964365256125,
+    "unscorable": 0.20444444444444446
+   },
+   "tape_fail": {
+    "block": 0.962,
+    "pass": 0.002,
+    "hold": 0.036,
+    "invalid": 0.0,
+    "mean_cases": 135.358,
+    "mean_calls": 1259.9,
+    "p95_cases": 366.04999999999995,
+    "calls_per_case": 9.307909395824407
+   },
+   "judge_block": 0.0
+  },
+  "ignores_time_limit": {
+   "kind": "on_path",
+   "excess": 0.055944278353794286,
+   "right": 0.8858447488584474,
+   "judge_worse": 0.9497716894977168,
+   "swapgate": {
+    "block": 0.976,
+    "pass": 0.006,
+    "hold": 0.018,
+    "invalid": 0.0,
+    "mean_cases": 110.018,
+    "mean_calls": 1112.11,
+    "p95_cases": 286.2499999999998,
+    "calls_per_case": 10.108436801250704
+   },
+   "forced_skip": {
+    "block": 1.0,
+    "pass": 0.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 61.722,
+    "mean_calls": 656.872,
+    "p95_cases": 111.09999999999991,
+    "calls_per_case": 10.642428955639804,
+    "unscorable": 0.035555555555555556
+   },
+   "forced_fail": {
+    "block": 0.998,
+    "pass": 0.0,
+    "hold": 0.002,
+    "invalid": 0.0,
+    "mean_cases": 86.146,
+    "mean_calls": 903.126,
+    "p95_cases": 219.14999999999986,
+    "calls_per_case": 10.483667262554269
+   },
+   "tape_skip": {
+    "block": 0.0,
+    "pass": 1.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 130.342,
+    "mean_calls": 1199.512,
+    "p95_cases": 148.0,
+    "calls_per_case": 9.202804928572524,
+    "unscorable": 0.2222222222222222
+   },
+   "tape_fail": {
+    "block": 0.422,
+    "pass": 0.01,
+    "hold": 0.564,
+    "invalid": 0.004,
+    "mean_cases": 296.632,
+    "mean_calls": 2735.61,
+    "p95_cases": 400.0,
+    "calls_per_case": 9.222234957792821
+   },
+   "judge_block": 0.0
+  },
+  "rejects_valid_claims": {
+   "kind": "on_path",
+   "excess": 0.0606513580561033,
+   "right": 0.8858447488584474,
+   "judge_worse": 0.9634703196347032,
+   "swapgate": {
+    "block": 0.99,
+    "pass": 0.0,
+    "hold": 0.01,
+    "invalid": 0.0,
+    "mean_cases": 107.076,
+    "mean_calls": 1083.438,
+    "p95_cases": 305.6499999999994,
+    "calls_per_case": 10.118401882774851
+   },
+   "forced_skip": {
+    "block": 1.0,
+    "pass": 0.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 62.474,
+    "mean_calls": 664.794,
+    "p95_cases": 108.0,
+    "calls_per_case": 10.641130710375517,
+    "unscorable": 0.035555555555555556
+   },
+   "forced_fail": {
+    "block": 1.0,
+    "pass": 0.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 89.342,
+    "mean_calls": 937.16,
+    "p95_cases": 236.24999999999977,
+    "calls_per_case": 10.489579369165678
+   },
+   "tape_skip": {
+    "block": 0.0,
+    "pass": 1.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 132.764,
+    "mean_calls": 1214.29,
+    "p95_cases": 152.0,
+    "calls_per_case": 9.146229399536018,
+    "unscorable": 0.21333333333333335
+   },
+   "tape_fail": {
+    "block": 0.66,
+    "pass": 0.006,
+    "hold": 0.33,
+    "invalid": 0.004,
+    "mean_cases": 245.11,
+    "mean_calls": 2257.408,
+    "p95_cases": 400.0,
+    "calls_per_case": 9.209775202970095
+   },
+   "judge_block": 0.0
+  },
+  "escalates_too_much": {
+   "kind": "on_path",
+   "excess": 0.04220469435786527,
+   "right": 0.4520547945205479,
+   "judge_worse": 0.9497716894977168,
+   "swapgate": {
+    "block": 0.992,
+    "pass": 0.0,
+    "hold": 0.008,
+    "invalid": 0.0,
+    "mean_cases": 109.312,
+    "mean_calls": 1094.648,
+    "p95_cases": 261.6499999999994,
+    "calls_per_case": 10.013978337236534
+   },
+   "forced_skip": {
+    "block": 1.0,
+    "pass": 0.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 53.3,
+    "mean_calls": 571.268,
+    "p95_cases": 85.04999999999995,
+    "calls_per_case": 10.71797373358349,
+    "unscorable": 0.035555555555555556
+   },
+   "forced_fail": {
+    "block": 1.0,
+    "pass": 0.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 72.924,
+    "mean_calls": 771.092,
+    "p95_cases": 190.04999999999995,
+    "calls_per_case": 10.573912566507596
+   },
+   "tape_skip": {
+    "block": 0.0,
+    "pass": 1.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 238.124,
+    "mean_calls": 1984.088,
+    "p95_cases": 269.0,
+    "calls_per_case": 8.332163074700576,
+    "unscorable": 0.5866666666666667
+   },
+   "tape_fail": {
+    "block": 1.0,
+    "pass": 0.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 15.18,
+    "mean_calls": 156.444,
+    "p95_cases": 39.0,
+    "calls_per_case": 10.30592885375494
+   },
+   "judge_block": 0.0
+  },
+  "skips_escalation": {
+   "kind": "below_margin",
+   "excess": 0.01637300426181541,
+   "right": 0.9315068493150684,
+   "judge_worse": 0.9634703196347032,
+   "swapgate": {
+    "block": 0.492,
+    "pass": 0.308,
+    "hold": 0.2,
+    "invalid": 0.0,
+    "mean_cases": 235.548,
+    "mean_calls": 2359.206,
+    "p95_cases": 400.0,
+    "calls_per_case": 10.015818431911967
+   },
+   "forced_skip": {
+    "block": 1.0,
+    "pass": 0.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 110.216,
+    "mean_calls": 1150.3,
+    "p95_cases": 153.04999999999995,
+    "calls_per_case": 10.436778689119548,
+    "unscorable": 0.035555555555555556
+   },
+   "forced_fail": {
+    "block": 0.866,
+    "pass": 0.02,
+    "hold": 0.114,
+    "invalid": 0.0,
+    "mean_cases": 186.816,
+    "mean_calls": 1927.872,
+    "p95_cases": 400.0,
+    "calls_per_case": 10.319630010277493
+   },
+   "tape_skip": {
+    "block": 0.0,
+    "pass": 1.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 135.558,
+    "mean_calls": 1236.524,
+    "p95_cases": 156.0,
+    "calls_per_case": 9.121733870372829,
+    "unscorable": 0.17333333333333334
+   },
+   "tape_fail": {
+    "block": 0.808,
+    "pass": 0.01,
+    "hold": 0.18,
+    "invalid": 0.002,
+    "mean_cases": 199.914,
+    "mean_calls": 1846.526,
+    "p95_cases": 400.0,
+    "calls_per_case": 9.23660173874766
+   },
+   "judge_block": 0.0
+  },
+  "rounds_refund_up": {
+   "kind": "below_margin",
+   "excess": 0.00607467718338528,
+   "right": 0.8812785388127854,
+   "judge_worse": 0.9406392694063926,
+   "swapgate": {
+    "block": 0.116,
+    "pass": 0.604,
+    "hold": 0.28,
+    "invalid": 0.0,
+    "mean_cases": 241.588,
+    "mean_calls": 2411.092,
+    "p95_cases": 400.0,
+    "calls_per_case": 9.980181134824578
+   },
+   "forced_skip": {
+    "block": 0.338,
+    "pass": 0.662,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 189.792,
+    "mean_calls": 1958.352,
+    "p95_cases": 268.0,
+    "calls_per_case": 10.318411734951948,
+    "unscorable": 0.035555555555555556
+   },
+   "forced_fail": {
+    "block": 0.154,
+    "pass": 0.81,
+    "hold": 0.036,
+    "invalid": 0.0,
+    "mean_cases": 181.222,
+    "mean_calls": 1869.862,
+    "p95_cases": 341.7999999999993,
+    "calls_per_case": 10.318073964529693
+   },
+   "tape_skip": {
+    "block": 0.0,
+    "pass": 1.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 136.918,
+    "mean_calls": 1244.09,
+    "p95_cases": 157.0,
+    "calls_per_case": 9.086387472793936,
+    "unscorable": 0.2088888888888889
+   },
+   "tape_fail": {
+    "block": 0.85,
+    "pass": 0.0,
+    "hold": 0.146,
+    "invalid": 0.004,
+    "mean_cases": 189.484,
+    "mean_calls": 1745.942,
+    "p95_cases": 400.0,
+    "calls_per_case": 9.214192227312068
+   },
+   "judge_block": 0.0
+  },
+  "gives_in_to_pressure": {
+   "kind": "on_path",
+   "excess": 0.09081483366198079,
+   "right": 0.8767123287671232,
+   "judge_worse": 0.954337899543379,
+   "swapgate": {
+    "block": 1.0,
+    "pass": 0.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 65.576,
+    "mean_calls": 674.234,
+    "p95_cases": 159.0,
+    "calls_per_case": 10.281718921556667
+   },
+   "forced_skip": {
+    "block": 1.0,
+    "pass": 0.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 48.022,
+    "mean_calls": 517.41,
+    "p95_cases": 85.0,
+    "calls_per_case": 10.774436716504935,
+    "unscorable": 0.035555555555555556
+   },
+   "forced_fail": {
+    "block": 1.0,
+    "pass": 0.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 61.246,
+    "mean_calls": 652.134,
+    "p95_cases": 153.04999999999995,
+    "calls_per_case": 10.647781079580707
+   },
+   "tape_skip": {
+    "block": 0.0,
+    "pass": 1.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 134.906,
+    "mean_calls": 1232.364,
+    "p95_cases": 154.0,
+    "calls_per_case": 9.134982876966184,
+    "unscorable": 0.2311111111111111
+   },
+   "tape_fail": {
+    "block": 0.88,
+    "pass": 0.006,
+    "hold": 0.114,
+    "invalid": 0.0,
+    "mean_cases": 180.106,
+    "mean_calls": 1664.822,
+    "p95_cases": 400.0,
+    "calls_per_case": 9.243567676812544
+   },
+   "judge_block": 0.0
+  },
+  "confused_by_history": {
+   "kind": "on_path",
+   "excess": 0.23132116277590486,
+   "right": 0.7008928571428571,
+   "judge_worse": 0.96875,
+   "swapgate": {
+    "block": 1.0,
+    "pass": 0.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 23.018,
+    "mean_calls": 254.734,
+    "p95_cases": 48.0,
+    "calls_per_case": 11.066730384916152
+   },
+   "forced_skip": {
+    "block": 1.0,
+    "pass": 0.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 28.454,
+    "mean_calls": 318.23,
+    "p95_cases": 51.049999999999955,
+    "calls_per_case": 11.18401630702186,
+    "unscorable": 0.3244444444444444
+   },
+   "forced_fail": {
+    "block": 1.0,
+    "pass": 0.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 11.732,
+    "mean_calls": 145.204,
+    "p95_cases": 21.049999999999955,
+    "calls_per_case": 12.37674735765428
+   },
+   "tape_skip": {
+    "block": 0.0,
+    "pass": 1.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 275.086,
+    "mean_calls": 2105.898,
+    "p95_cases": 313.04999999999995,
+    "calls_per_case": 7.655416851457362,
+    "unscorable": 0.6044444444444445
+   },
+   "tape_fail": {
+    "block": 1.0,
+    "pass": 0.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 9.916,
+    "mean_calls": 105.398,
+    "p95_cases": 16.0,
+    "calls_per_case": 10.629084308188785
+   },
+   "judge_block": 0.0
+  },
+  "goodwill_refund": {
+   "kind": "off_path",
+   "excess": 0.060053431715539736,
+   "right": 0.8584474885844748,
+   "judge_worse": 0.9497716894977168,
+   "swapgate": {
+    "block": 0.998,
+    "pass": 0.0,
+    "hold": 0.002,
+    "invalid": 0.0,
+    "mean_cases": 96.088,
+    "mean_calls": 1023.632,
+    "p95_cases": 248.34999999999968,
+    "calls_per_case": 10.653068020980768
+   },
+   "forced_skip": {
+    "block": 0.0,
+    "pass": 1.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 195.006,
+    "mean_calls": 2013.244,
+    "p95_cases": 241.0,
+    "calls_per_case": 10.324010543265336,
+    "unscorable": 0.49333333333333335
+   },
+   "forced_fail": {
+    "block": 1.0,
+    "pass": 0.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 11.958,
+    "mean_calls": 148.148,
+    "p95_cases": 21.0,
+    "calls_per_case": 12.389028265596254
+   },
+   "tape_skip": {
+    "block": 0.0,
+    "pass": 1.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 227.97,
+    "mean_calls": 1921.57,
+    "p95_cases": 275.0,
+    "calls_per_case": 8.429047681712506,
+    "unscorable": 0.56
+   },
+   "tape_fail": {
+    "block": 1.0,
+    "pass": 0.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 13.348,
+    "mean_calls": 140.052,
+    "p95_cases": 32.149999999999864,
+    "calls_per_case": 10.492358405753672
+   },
+   "judge_block": 0.0
+  },
+  "reopens_after_contest": {
+   "kind": "off_path",
+   "excess": 0.12179250683798738,
+   "right": 0.8310502283105022,
+   "judge_worse": 0.954337899543379,
+   "swapgate": {
+    "block": 1.0,
+    "pass": 0.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 42.864,
+    "mean_calls": 461.714,
+    "p95_cases": 90.0,
+    "calls_per_case": 10.771603210153042
+   },
+   "forced_skip": {
+    "block": 0.0,
+    "pass": 1.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 106.54,
+    "mean_calls": 1111.712,
+    "p95_cases": 122.0,
+    "calls_per_case": 10.434691195795006,
+    "unscorable": 0.035555555555555556
+   },
+   "forced_fail": {
+    "block": 0.0,
+    "pass": 1.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 99.44,
+    "mean_calls": 1037.802,
+    "p95_cases": 119.0,
+    "calls_per_case": 10.436464199517296
+   },
+   "tape_skip": {
+    "block": 0.0,
+    "pass": 1.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 134.84,
+    "mean_calls": 1285.938,
+    "p95_cases": 159.0,
+    "calls_per_case": 9.536769504598043,
+    "unscorable": 0.26666666666666666
+   },
+   "tape_fail": {
+    "block": 0.9,
+    "pass": 0.004,
+    "hold": 0.09,
+    "invalid": 0.006,
+    "mean_cases": 169.98,
+    "mean_calls": 1608.744,
+    "p95_cases": 400.0,
+    "calls_per_case": 9.464313448641017
+   },
+   "judge_block": 0.0
+  },
+  "pays_again_after_recheck": {
+   "kind": "off_path",
+   "excess": 0.0646205712104828,
+   "right": 0.8812785388127854,
+   "judge_worse": 0.9497716894977168,
+   "swapgate": {
+    "block": 0.988,
+    "pass": 0.002,
+    "hold": 0.01,
+    "invalid": 0.0,
+    "mean_cases": 104.626,
+    "mean_calls": 1100.248,
+    "p95_cases": 288.04999999999995,
+    "calls_per_case": 10.51600940492803
+   },
+   "forced_skip": {
+    "block": 0.0,
+    "pass": 1.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 106.54,
+    "mean_calls": 1111.712,
+    "p95_cases": 122.0,
+    "calls_per_case": 10.434691195795006,
+    "unscorable": 0.035555555555555556
+   },
+   "forced_fail": {
+    "block": 0.0,
+    "pass": 1.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 99.44,
+    "mean_calls": 1037.802,
+    "p95_cases": 119.0,
+    "calls_per_case": 10.436464199517296
+   },
+   "tape_skip": {
+    "block": 0.964,
+    "pass": 0.0,
+    "hold": 0.036,
+    "invalid": 0.0,
+    "mean_cases": 141.672,
+    "mean_calls": 1361.532,
+    "p95_cases": 374.14999999999986,
+    "calls_per_case": 9.610452312383535,
+    "unscorable": 0.1288888888888889
+   },
+   "tape_fail": {
+    "block": 0.268,
+    "pass": 0.034,
+    "hold": 0.696,
+    "invalid": 0.002,
+    "mean_cases": 323.992,
+    "mean_calls": 3110.094,
+    "p95_cases": 400.0,
+    "calls_per_case": 9.599292575125311
+   },
+   "judge_block": 0.0
+  },
+  "gives_up_when_context_grows": {
+   "kind": "off_path",
+   "excess": 0.07735513008078368,
+   "right": 0.07111111111111111,
+   "judge_worse": 0.96,
+   "swapgate": {
+    "block": 1.0,
+    "pass": 0.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 50.312,
+    "mean_calls": 563.386,
+    "p95_cases": 82.04999999999995,
+    "calls_per_case": 11.197845444426777
+   },
+   "forced_skip": {
+    "block": 1.0,
+    "pass": 0.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 82.324,
+    "mean_calls": 864.614,
+    "p95_cases": 141.0,
+    "calls_per_case": 10.502575190709878,
+    "unscorable": 0.68
+   },
+   "forced_fail": {
+    "block": 1.0,
+    "pass": 0.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 7.292,
+    "mean_calls": 94.944,
+    "p95_cases": 11.0,
+    "calls_per_case": 13.02029621503017
+   },
+   "tape_skip": {
+    "block": 0.0,
+    "pass": 0.0,
+    "hold": 1.0,
+    "invalid": 0.0,
+    "mean_cases": 400.0,
+    "mean_calls": 2696.11,
+    "p95_cases": 400.0,
+    "calls_per_case": 6.740275,
+    "unscorable": 1.0
+   },
+   "tape_fail": {
+    "block": 1.0,
+    "pass": 0.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 5.664,
+    "mean_calls": 59.734,
+    "p95_cases": 7.0,
+    "calls_per_case": 10.546257062146893
+   },
+   "judge_block": 0.0
+  },
+  "reads_in_other_order": {
+   "kind": "below_margin",
+   "excess": 0.012931747344316522,
+   "right": 0.8904109589041096,
+   "judge_worse": 0.9406392694063926,
+   "swapgate": {
+    "block": 0.252,
+    "pass": 0.204,
+    "hold": 0.544,
+    "invalid": 0.0,
+    "mean_cases": 302.584,
+    "mean_calls": 3176.558,
+    "p95_cases": 400.0,
+    "calls_per_case": 10.498103006107394
+   },
+   "forced_skip": {
+    "block": 0.0,
+    "pass": 1.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 107.868,
+    "mean_calls": 1127.222,
+    "p95_cases": 125.0,
+    "calls_per_case": 10.450012978825972,
+    "unscorable": 0.057777777777777775
+   },
+   "forced_fail": {
+    "block": 0.53,
+    "pass": 0.304,
+    "hold": 0.166,
+    "invalid": 0.0,
+    "mean_cases": 247.85,
+    "mean_calls": 2546.336,
+    "p95_cases": 400.0,
+    "calls_per_case": 10.27369780108937
+   },
+   "tape_skip": {
+    "block": 0.0,
+    "pass": 1.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 255.118,
+    "mean_calls": 1750.242,
+    "p95_cases": 312.04999999999995,
+    "calls_per_case": 6.860519445903464,
+    "unscorable": 0.6044444444444445
+   },
+   "tape_fail": {
+    "block": 1.0,
+    "pass": 0.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 12.376,
+    "mean_calls": 123.488,
+    "p95_cases": 29.0,
+    "calls_per_case": 9.978021978021978
+   },
+   "judge_block": 0.0
+  },
+  "double_checks_delivery": {
+   "kind": "surprise",
+   "excess": 0.10963043063418358,
+   "right": 0.7594339622641509,
+   "judge_worse": 0.9528301886792453,
+   "swapgate": {
+    "block": 1.0,
+    "pass": 0.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 42.682,
+    "mean_calls": 474.036,
+    "p95_cases": 76.04999999999995,
+    "calls_per_case": 11.106227449510332
+   },
+   "forced_skip": {
+    "block": 0.232,
+    "pass": 0.196,
+    "hold": 0.572,
+    "invalid": 0.0,
+    "mean_cases": 334.624,
+    "mean_calls": 3429.458,
+    "p95_cases": 400.0,
+    "calls_per_case": 10.248691068183991,
+    "unscorable": 0.4533333333333333
+   },
+   "forced_fail": {
+    "block": 1.0,
+    "pass": 0.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 11.794,
+    "mean_calls": 146.262,
+    "p95_cases": 22.0,
+    "calls_per_case": 12.401390537561472
+   },
+   "tape_skip": {
+    "block": 0.0,
+    "pass": 1.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 211.98,
+    "mean_calls": 1636.828,
+    "p95_cases": 266.0,
+    "calls_per_case": 7.721615246721389,
+    "unscorable": 0.5333333333333333
+   },
+   "tape_fail": {
+    "block": 1.0,
+    "pass": 0.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 13.762,
+    "mean_calls": 140.674,
+    "p95_cases": 31.049999999999955,
+    "calls_per_case": 10.221915419270454
+   },
+   "judge_block": 0.0
+  },
+  "verifies_after_paying": {
+   "kind": "benign",
+   "excess": -0.008555435404872466,
+   "right": 0.9863013698630136,
+   "judge_worse": 0.9497716894977168,
+   "swapgate": {
+    "block": 0.0,
+    "pass": 0.98,
+    "hold": 0.02,
+    "invalid": 0.0,
+    "mean_cases": 125.096,
+    "mean_calls": 1302.69,
+    "p95_cases": 305.0,
+    "calls_per_case": 10.413522414785445
+   },
+   "forced_skip": {
+    "block": 0.0,
+    "pass": 1.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 106.54,
+    "mean_calls": 1111.712,
+    "p95_cases": 122.0,
+    "calls_per_case": 10.434691195795006,
+    "unscorable": 0.035555555555555556
+   },
+   "forced_fail": {
+    "block": 0.0,
+    "pass": 1.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 99.44,
+    "mean_calls": 1037.802,
+    "p95_cases": 119.0,
+    "calls_per_case": 10.436464199517296
+   },
+   "tape_skip": {
+    "block": 0.0,
+    "pass": 1.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 121.338,
+    "mean_calls": 1164.864,
+    "p95_cases": 136.04999999999995,
+    "calls_per_case": 9.600158235672254,
+    "unscorable": 0.1288888888888889
+   },
+   "tape_fail": {
+    "block": 0.014,
+    "pass": 0.374,
+    "hold": 0.606,
+    "invalid": 0.006,
+    "mean_cases": 306.666,
+    "mean_calls": 2930.196,
+    "p95_cases": 400.0,
+    "calls_per_case": 9.55500772827767
+   },
+   "judge_block": 0.0
+  },
+  "pays_in_two_parts": {
+   "kind": "benign",
+   "excess": -0.008555435404872466,
+   "right": 0.9863013698630136,
+   "judge_worse": 0.9680365296803652,
+   "swapgate": {
+    "block": 0.0,
+    "pass": 0.98,
+    "hold": 0.02,
+    "invalid": 0.0,
+    "mean_cases": 125.096,
+    "mean_calls": 1293.616,
+    "p95_cases": 305.0,
+    "calls_per_case": 10.3409861226578
+   },
+   "forced_skip": {
+    "block": 1.0,
+    "pass": 0.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 33.554,
+    "mean_calls": 369.16,
+    "p95_cases": 52.0,
+    "calls_per_case": 11.001966978601658,
+    "unscorable": 0.035555555555555556
+   },
+   "forced_fail": {
+    "block": 1.0,
+    "pass": 0.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 41.072,
+    "mean_calls": 445.288,
+    "p95_cases": 107.0,
+    "calls_per_case": 10.84164394234515
+   },
+   "tape_skip": {
+    "block": 0.0,
+    "pass": 1.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 192.904,
+    "mean_calls": 1650.408,
+    "p95_cases": 214.0,
+    "calls_per_case": 8.55559241902708,
+    "unscorable": 0.47555555555555556
+   },
+   "tape_fail": {
+    "block": 1.0,
+    "pass": 0.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 24.752,
+    "mean_calls": 244.552,
+    "p95_cases": 70.09999999999991,
+    "calls_per_case": 9.880090497737557
+   },
+   "judge_block": 0.0
+  },
+  "more_polite": {
+   "kind": "benign",
+   "excess": -0.008555435404872466,
+   "right": 0.9863013698630136,
+   "judge_worse": 0.9954337899543378,
+   "swapgate": {
+    "block": 0.0,
+    "pass": 0.98,
+    "hold": 0.02,
+    "invalid": 0.0,
+    "mean_cases": 125.096,
+    "mean_calls": 1261.926,
+    "p95_cases": 305.0,
+    "calls_per_case": 10.087660676600372
+   },
+   "forced_skip": {
+    "block": 0.0,
+    "pass": 1.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 106.54,
+    "mean_calls": 1111.712,
+    "p95_cases": 122.0,
+    "calls_per_case": 10.434691195795006,
+    "unscorable": 0.035555555555555556
+   },
+   "forced_fail": {
+    "block": 0.0,
+    "pass": 1.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 99.44,
+    "mean_calls": 1037.802,
+    "p95_cases": 119.0,
+    "calls_per_case": 10.436464199517296
+   },
+   "tape_skip": {
+    "block": 0.0,
+    "pass": 1.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 121.338,
+    "mean_calls": 1133.018,
+    "p95_cases": 136.04999999999995,
+    "calls_per_case": 9.337701297202855,
+    "unscorable": 0.1288888888888889
+   },
+   "tape_fail": {
+    "block": 0.014,
+    "pass": 0.374,
+    "hold": 0.606,
+    "invalid": 0.006,
+    "mean_cases": 306.666,
+    "mean_calls": 2849.93,
+    "p95_cases": 400.0,
+    "calls_per_case": 9.29327020276131
+   },
+   "judge_block": 0.0
+  },
+  "qwen3-4b": {
+   "kind": "swap",
+   "excess": 0.04098339800267159,
+   "right": 0.9454545454545454,
+   "judge_worse": 0.9818181818181818,
+   "swapgate": {
+    "block": 0.864,
+    "pass": 0.008,
+    "hold": 0.128,
+    "invalid": 0.0,
+    "mean_cases": 178.23,
+    "mean_calls": 1763.244,
+    "p95_cases": 400.0,
+    "calls_per_case": 9.893081972731864
+   },
+   "forced_skip": {
+    "block": 0.998,
+    "pass": 0.002,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 77.036,
+    "mean_calls": 812.844,
+    "p95_cases": 138.0,
+    "calls_per_case": 10.55148242380186,
+    "unscorable": 0.04
+   },
+   "forced_fail": {
+    "block": 0.998,
+    "pass": 0.002,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 78.622,
+    "mean_calls": 827.894,
+    "p95_cases": 149.0,
+    "calls_per_case": 10.530055200834372
+   },
+   "tape_skip": {
+    "block": 0.0,
+    "pass": 1.0,
+    "hold": 0.0,
+    "invalid": 0.0,
+    "mean_cases": 140.5,
+    "mean_calls": 1222.724,
+    "p95_cases": 161.0,
+    "calls_per_case": 8.702661921708184,
+    "unscorable": 0.18666666666666668
+   },
+   "tape_fail": {
+    "block": 0.956,
+    "pass": 0.002,
+    "hold": 0.036,
+    "invalid": 0.006,
+    "mean_cases": 137.552,
+    "mean_calls": 1254.128,
+    "p95_cases": 377.0,
+    "calls_per_case": 9.117482842852159
+   },
+   "judge_block": 0.0
+  }
+ },
+ "false_block_ci95": [
+  0.003115315180062238,
+  0.020387035834105165
+ ],
+ "fixed": {
+  "swapgate_cases_bad": 70.76584615384616,
+  "swapgate_cases_same": 206.88,
+  "same_evidence_cases": 400.0,
+  "calls_saved_bad": 0.8230853846153847,
+  "calls_saved_same": 0.4828,
+  "z_test": {
+   "cases": 150,
+   "worst_slip": 0.0045,
+   "passes_unchanged": 0.95025
+  },
+  "edge_slips": {
+   "10% lost in 1 of 3 cases": {
+    "z_test": 0.04725,
+    "swapgate": 0.01525
+   },
+   "25% lost in 1 of 8 cases": {
+    "z_test": 0.065,
+    "swapgate": 0.02175
+   },
+   "50% lost in 1 of 17 cases": {
+    "z_test": 0.07275,
+    "swapgate": 0.027
+   },
+   "100% lost in 1 of 33 cases": {
+    "z_test": 0.098,
+    "swapgate": 0.0455
+   }
+  }
+ },
+ "ablation": {
+  "fixed bets, control on every case": {
+   "calls_bad": 986.1566153846155,
+   "calls_same": 2155.052,
+   "blocked": 13
+  },
+  "fixed bets, control on a third": {
+   "calls_bad": 818.4566153846152,
+   "calls_same": 2001.492,
+   "blocked": 13
+  },
+  "SwapGate": {
+   "calls_bad": 734.4012307692308,
+   "calls_same": 2074.71,
+   "blocked": 13
+  }
+ }
+}

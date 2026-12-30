@@ -22,9 +22,41 @@ BLOCK: the new model loses more money than the old one
 
 ## Results
 
-All cases are synthetic. Regressions were planted by hand.
+All cases are synthetic. Regressions were planted by hand. Real models come first, then the scripted agent.
 
 <!-- results -->
+### Real models
+
+ministral3-8b is the old model, served by llama.cpp on GitHub's machines: 5,625 forked agent runs on
+225 synthetic cases, with 20,726 real model calls. The planted changes wrap the real model. Every gate
+decision was repeated 500 times on resampled cases. "Blocked" and "passed" mean at least 95% of those repeats.
+
+| Method | Costly changes blocked | Harmless changes passed |
+|---|---|---|
+| **SwapGate** | 13 of 13 | 3 of 4 |
+| Step-by-step replay, ignoring steps the log can't answer | 10 of 13 | 3 of 4 |
+| Step-by-step replay, failing them | 11 of 13 | 3 of 4 |
+| Recorded-answer replay, ignoring calls the log can't answer | 2 of 13 | 3 of 4 |
+| Recorded-answer replay, failing them | 7 of 13 | 0 of 4 |
+| AI judge comparing final messages | 0 of 13 | 4 of 4 |
+
+- **A change planted as harmless was not:** `double_checks_delivery` only adds one extra read, but the real model
+  then paid claims it should have rejected, losing ₹11 more per ₹100. SwapGate blocked it in
+  100% of repeats and the best log replay in 23%. It is not counted in the table.
+- **A real swap:** qwen3-4b gets 95% of cases right against 97% for ministral3-8b, which looks
+  close. It still loses ₹4.1 more per ₹100 disputed, and SwapGate blocks it in 86% of repeats.
+- **False alarms:** the unchanged model was blocked in 0.8% of repeats (95% interval 0.3% to 2.0%).
+  It passed in 81% and ran out of cases undecided in 18%, which is why it is the one harmless row not
+  counted as passed.
+- **Cases:** 71 on average to block a costly change, 53% fewer than the 150 a fixed-size z-test needs even
+  when it is told all the answers. A safe change takes more, 207. On regressions right at the limit the
+  z-test passes up to 10%, SwapGate up to 5%.
+- **Learning the bet and spot-checking the control** cut model calls by 26% on bad upgrades and 4% on
+  safe ones, against the same gate with fixed bets and a control on every case.
+- **The AI judge** is ministral3-8b itself, reading only the final message. A stronger judge may do better, but it
+  would still not see the money.
+- **Not counted:** `retries_after_timeout`, `skips_escalation`, `rounds_refund_up` and `reads_in_other_order` cost less than the 3% tolerance.
+
 ### Scripted agent (simulated)
 
 20,700 agent runs, each in its own PostgreSQL fork, on 300 synthetic cases. Every
