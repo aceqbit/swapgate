@@ -44,9 +44,8 @@ a{color:var(--s1)}
 database, then compares the money that moved. It stops as soon as the evidence is clear.</p>
 
 <h2>Try it</h2>
-<p class="muted">Pick what the new model does differently. The agent here is scripted so the demo is free
-to run; the database copies, the tool calls and the decision are real. On free hosting a run takes
-one to three minutes.</p>
+<p class="muted">Pick what the new model does differently. The database copies, the tool calls and the
+decision are always real. <span id="how">The agent is scripted. On free hosting a run takes one to three minutes.</span></p>
 <div class="card">
   <div class="row">
     <label>The new model<select id="pick"></select></label>
@@ -92,9 +91,10 @@ function draw(){
 }
 draw();
 fetch('/api/candidates').then(r=>r.json()).then(cs=>{
-  const names={benign:'Harmless changes',on_path:'Costly, visible in old logs',off_path:'Costly, invisible in old logs'};
-  $('#pick').innerHTML=Object.entries(names).map(([k,t])=>`<optgroup label="${t}">`+cs.filter(c=>c.kind==k).map(c=>`<option value="${c.name}">${esc(c.what)}</option>`).join('')+'</optgroup>').join('');
-  $('#pick').value='reopens_after_contest';
+  const names={live:'Real hosted model',benign:'Harmless changes',on_path:'Costly, visible in old logs',off_path:'Costly, invisible in old logs'};
+  $('#pick').innerHTML=Object.entries(names).filter(([k])=>cs.some(c=>c.kind==k)).map(([k,t])=>`<optgroup label="${t}">`+cs.filter(c=>c.kind==k).map(c=>`<option value="${c.name}">${esc(c.what)}</option>`).join('')+'</optgroup>').join('');
+  const live=cs.some(c=>c.kind=='live');$('#pick').value=live?'live:swap':'reopens_after_contest';
+  if(live)$('#how').textContent='The first group runs a real language model on a free plan: a few minutes for up to 8 cases, so it usually stops before a decision. The other groups use a scripted agent and run until they decide.';
 });
 $('#go').onclick=()=>{
   const b=$('#go'),v=$('#verdict');b.disabled=true;pts=[];$('#cases').innerHTML='';v.className='verdict';v.textContent='Forking the first case…';
@@ -106,7 +106,7 @@ $('#go').onclick=()=>{
       v.innerHTML=`${r.decision}: ${esc(r.reason)}<small>${r.cases} cases, ${r.model_calls} model calls. Lost per ₹100 disputed: old model ₹${r.old_loss.toFixed(2)}, new model ₹${r.new_loss.toFixed(2)}.</small>`;return end()}
     pts.push(d);v.textContent=`Case ${d.n}…`;draw();
     const bad=d.new_loss>0;
-    $('#cases').insertAdjacentHTML('afterbegin',`<tr><td>${d.case}</td><td>${esc(d.claim)}</td><td class="n">${inr(d.owed)}</td><td>${d.new.map(human).map(esc).join(', ')}${d.unverified?' <b>(unverified)</b>':''}</td><td class="n">${inr(d.old_paid)}</td><td class="n ${bad?'b':''}">${inr(d.new_paid)}${bad?' ✕':''}</td></tr>`);
+    $('#cases').insertAdjacentHTML('afterbegin',`<tr><td>${d.case}</td><td>${esc(d.claim)}</td><td class="n">${inr(d.owed)}</td><td>${d.new.map(human).map(esc).join(', ')}${d.why.length?`<br><span class="muted">${esc(d.why.slice(0,-1).filter(Boolean).join('; '))}</span>`:''}${d.unverified?' <b>(unverified)</b>':''}</td><td class="n">${inr(d.old_paid)}</td><td class="n ${bad?'b':''}">${inr(d.new_paid)}${bad?' ✕':''}</td></tr>`);
     while($('#cases').rows.length>8)$('#cases').deleteRow(-1)};
   es.onerror=()=>{if(!open)v.textContent='Someone else is running the demo. Try again in a few seconds.';end()};
 };

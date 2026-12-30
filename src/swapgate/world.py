@@ -11,12 +11,14 @@ import contextlib
 import hashlib
 import json
 import os
+import time
 import uuid
 from importlib import resources
 
 import psycopg
 from psycopg import sql
 
+from . import metrics
 from .cases import TODAY, Case
 
 ADMIN_URL = os.environ.get(
@@ -82,12 +84,15 @@ class World:
     def fork(self, ref: int = 0):
         """Yield a connection to a private copy of the world as it was at `ref`."""
         name = FORK_PREFIX + uuid.uuid4().hex[:16]
+        t = time.perf_counter()
         with connect() as admin:
             _create(admin, name, self.base)
             try:
                 with connect(name) as db:
                     replay(db, self.journal_rows(ref))
-                    yield db
+                    metrics.FORK_SECONDS.observe(time.perf_counter() - t)
+                    with metrics.FORKS_OPEN.track_inprogress():
+                        yield db
             finally:
                 drop(admin, name)
 

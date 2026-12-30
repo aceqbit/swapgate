@@ -11,6 +11,7 @@ import hashlib
 from collections import deque
 from dataclasses import dataclass, field
 
+from . import metrics
 from .stats import Bettor
 
 STAGES = (0.01, 0.05, 0.25, 1.0)
@@ -52,15 +53,18 @@ class Canary:
         self.pairs += 1
         if self._test.rejects:
             self.rolled_back = True
+            metrics.ROLLBACKS.inc()
             self.log.append(f"rolled back to {self.old} after {self.pairs} pairs")
         elif self.pairs >= self.pairs_per_stage * (self.stage + 1) and self.stage < 2:
             self.stage += 1
             self.log.append(f"share raised to {self.share:.0%} after {self.pairs} pairs")
+        metrics.CANARY_SHARE.set(self.share)
 
     def finish(self) -> bool:
         """Move to full traffic. Refused until every monitored stage is complete."""
         if self.rolled_back or self.pairs < self.pairs_per_stage * 3:
             return False
         self.stage = 3
+        metrics.CANARY_SHARE.set(self.share)
         self.log.append(f"{self.new} now takes all traffic")
         return True

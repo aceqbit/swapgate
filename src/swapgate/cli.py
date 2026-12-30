@@ -9,7 +9,7 @@ import sys
 from . import mutations
 from .cases import generate
 from .gate import BLOCK, PASS, Config, run_gate
-from .models import HTTPModel, Model, ScriptedModel
+from .models import HTTPModel, Model, ScriptedModel, hosted, provider
 from .telemetry import setup
 from .world import World, gc_forks
 
@@ -17,7 +17,12 @@ EXIT = {PASS: 0, BLOCK: 1}  # HOLD and INVALID both exit 2: the old model stays
 
 
 def parse_model(spec: str) -> Model:
-    """scripted | scripted+<planted change> | http://host/v1#model-name"""
+    """scripted | scripted+<planted change> | http://host/v1#model-name | hosted[:model-name]
+
+    hosted uses the free provider whose key is set, such as GEMINI_API_KEY."""
+    if spec.startswith("hosted"):
+        p = provider()
+        return hosted(spec.partition(":")[2] or (p.old if p else ""))
     if spec.startswith("http"):
         url, _, name = spec.partition("#")
         return HTTPModel(name or "model", url)

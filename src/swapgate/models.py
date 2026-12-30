@@ -11,6 +11,7 @@ import json
 import os
 import random
 import re
+import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -220,13 +221,18 @@ class HTTPModel:
 
     def __init__(self, name: str, base_url: str, model: str | None = None,
                  temperature: float = 0.7, max_tokens: int = 160, timeout: float = 300,
-                 extra: dict | None = None):
+                 extra: dict | None = None, key: str | None = None, per_minute: float = 0,
+                 send_seed: bool = True):
         self.name = name
+        self.send_seed = send_seed
+        self.gap = 60 / per_minute if per_minute else 0  # stay inside a provider's rate limit
+        self.next_slot = 0.0
+        self.lock = threading.Lock()
         self.model = model or name
         self.temperature = temperature
         self.max_tokens = max_tokens
         self.extra = extra or {}
-        key = os.environ.get("SWAPGATE_API_KEY", "")
+        key = key or os.environ.get("SWAPGATE_API_KEY", "")
         self.http = httpx.Client(
             base_url=base_url.rstrip("/"), timeout=timeout,
             headers={"Authorization": f"Bearer {key}"} if key else {},
@@ -240,15 +246,22 @@ class HTTPModel:
                      "tool_choice": "none" if is_closed(messages) else "required"}
         return self._post(messages, seed, extra)
 
+    def _wait_for_slot(self):
+        if self.gap:
+            with self.lock:
+                at = self.next_slot = max(time.monotonic(), self.next_slot + self.gap)
+            time.sleep(max(0, at - time.monotonic()))
+
     def _post(self, messages, seed, extra: dict) -> Reply:
         body = {
             "model": self.model, "messages": messages, "temperature": self.temperature,
-            "max_tokens": self.max_tokens, "seed": seed % 2**31,
-        } | extra | self.extra
+            "max_tokens": self.max_tokens,
+        } | ({"seed": seed % 2**31} if self.send_seed else {}) | extra | self.extra
         for attempt in range(5):
+            self._wait_for_slot()
             r = self.http.post("/chat/completions", json=body)
             if r.status_code in (429, 500, 502, 503) and attempt < 4:
-                time.sleep(float(r.headers.get("retry-after", 2**attempt)))
+                time.sleep(min(60, float(r.headers.get("retry-after", 2**attempt))))
                 continue
             break
         r.raise_for_status()
@@ -282,10 +295,10 @@ class JSONToolModel(HTTPModel):
         r = self._post(self._flat(messages, tools), seed, body)
         try:
             step = json.loads(r.message["content"])
-        except ValueError:  # cut off at max_tokens
+            msg = call(step["tool"], **step["args"])
+        except (ValueError, TypeError, KeyError):  # cut off, or a server that ignores schemas
             return r
-        msg = call(step["tool"], **step["args"])
-        msg["content"] = step["why"]
+        msg["content"] = str(step.get("why", ""))
         return Reply(msg, r.tokens_in, r.tokens_out)
 
     @staticmethod
@@ -304,12 +317,46 @@ class JSONToolModel(HTTPModel):
         return out
 
 
+@dataclass(frozen=True)
+class Provider:
+    """A hosted API with a free plan. `old` and `new` are the two models the live demo compares."""
+
+    label: str
+    env: str
+    url: str
+    old: str
+    new: str
+    per_minute: float
+
+
+PROVIDERS = (
+    Provider("Gemini", "GEMINI_API_KEY", "https://generativelanguage.googleapis.com/v1beta/openai",
+             "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", 14),
+    Provider("Groq", "GROQ_API_KEY", "https://api.groq.com/openai/v1",
+             "openai/gpt-oss-120b", "openai/gpt-oss-20b", 9),
+)
+
+
+def provider() -> Provider | None:
+    """The first hosted provider with a key in the environment."""
+    return next((p for p in PROVIDERS if os.environ.get(p.env)), None)
+
+
+def hosted(name: str) -> JSONToolModel:
+    p = provider()
+    if not p:
+        raise LookupError("set " + " or ".join(p.env for p in PROVIDERS))
+    return JSONToolModel(name, p.url, key=os.environ[p.env].strip(), per_minute=p.per_minute,
+                         max_tokens=800, timeout=60, send_seed=False)
+
+
 def step_schema(tools: list[dict]) -> dict:
     def one(fn):
         return {
             "type": "object", "additionalProperties": False, "required": ["why", "tool", "args"],
             "properties": {
-                "why": {"type": "string", "maxLength": 160}, "tool": {"const": fn["name"]},
+                "why": {"type": "string", "maxLength": 160},
+                "tool": {"type": "string", "enum": [fn["name"]]},
                 "args": fn["parameters"] | {"additionalProperties": False},
             },
         }

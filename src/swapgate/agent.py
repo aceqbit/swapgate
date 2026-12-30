@@ -12,12 +12,13 @@ from typing import Annotated, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
+from . import metrics
 from . import world as W
 from .cases import Case
 from .loss import Outcome, price, read_outcome
 from .models import SYSTEM_PROMPT, Model, calls_of
 from .telemetry import span
-from .tools import TOOLS, WRITES, Toolbox, Uncopyable
+from .tools import READS, TOOLS, WRITES, Toolbox, Uncopyable
 
 MAX_CALLS = 10
 NUDGE = "The case is still open. Call the next tool."
@@ -71,7 +72,10 @@ def needs_nudge(messages: list[dict]) -> bool:
 def build(model: Model, toolbox: Toolbox, seed: int, checkpointer=None, track_ref=False):
     def think(state: AgentState):
         with span("model.call", {"gen_ai.request.model": model.name}) as s:
-            r = model.complete(state["messages"], TOOLS, seed)
+            with metrics.model_call(model.name):
+                r = model.complete(state["messages"], TOOLS, seed)
+            metrics.TOKENS.labels(model.name, "in").inc(r.tokens_in)
+            metrics.TOKENS.labels(model.name, "out").inc(r.tokens_out)
             s.set_attribute("gen_ai.usage.input_tokens", r.tokens_in)
             s.set_attribute("gen_ai.usage.output_tokens", r.tokens_out)
         return {"messages": [r.message], "model_calls": 1, "tokens": r.tokens_in + r.tokens_out}
@@ -84,7 +88,10 @@ def build(model: Model, toolbox: Toolbox, seed: int, checkpointer=None, track_re
                 try:
                     result = toolbox.call(name, args)
                 except Uncopyable:
+                    metrics.TOOLS.labels(name, "uncopyable").inc()
                     return {"unverified": True}
+            known = name if name in READS | WRITES else "unknown"
+            metrics.TOOLS.labels(known, "no" if '"error"' in result else "yes").inc()
             out.append({"role": "tool", "tool_call_id": tc["id"], "content": result})
         update: AgentState = {"messages": out}
         if track_ref:
@@ -129,6 +136,8 @@ def run(db, case: Case, model: Model, seed: int, state: AgentState | None = None
         unverified = bool(end.get("unverified"))
         loss = float("nan") if unverified else price(case, o)
         s.set_attribute("swapgate.loss_inr", loss)
+        metrics.RUNS.labels(model.name, "unverified" if unverified else
+                            "costly" if loss else "right").inc()
     return RunResult(case.case_id, model.name, o, loss, end["model_calls"], end["tokens"],
                      unverified, end["messages"])
 
