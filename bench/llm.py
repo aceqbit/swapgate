@@ -81,7 +81,7 @@ def run(a) -> None:
 
     def http(spec):
         name, url = spec.split("=", 1)
-        return Cached(JSONToolModel(name, url, extra=NO_THINKING))
+        return Cached(JSONToolModel(name, url, extra=NO_THINKING, timeout=1200))
 
     old = http(a.old)
     swaps = [http(s) for s in a.new]
@@ -90,51 +90,76 @@ def run(a) -> None:
     planted = [mutations.mutate(old, m) for m in mutations.REGRESSIONS | mutations.BENIGN]
     candidates = [("unchanged", old), *((s.name, s) for s in swaps),
                   *((p.name.split("+", 1)[1], p) for p in planted)]
-    rows, done = [], 0
+    rows: list[dict] = []
+    lock = threading.Lock()
+    deadline = t0 + 60 * a.minutes
 
-    def work(case):
-        out = []
-        rec = recs[case.case_id]
-        reference = None
-        for name, m in candidates:
-            for rep in range(OLD_REPS if name == "unchanged" else 1):
-                # Planted changes share one seed per case; it differs from every old run.
-                salt = f"old{rep}" if name == "unchanged" else "new"
-                s = seed_of(case.case_id, salt)
-                with world.fork() as db:
-                    res = agent.run(db, case, m, s)
-                row = {"case": case.case_id, "candidate": name, "rep": rep,
-                       "swapgate": asdict(Arm.of(res, case)), "status": res.outcome.status,
-                       "paid": res.outcome.paid, "actions": [x for x, _ in res.actions]}
-                for kind, fn in (("forced", teacher_forced), ("tape", cassette)):
-                    loss, calls = fn(case, rec, m, s)
-                    row[f"{kind}_skip"] = asdict(arm(loss, calls, case))
-                    row[f"{kind}_fail"] = asdict(
-                        Arm(1.0, calls) if loss is None else arm(loss, calls, case))
-                if reference is None:
-                    reference = last_text(res)
-                elif not res.unverified:
-                    row["judge_worse"] = judge(case, reference, last_text(res), old,
-                                               seed_of("judge", case.case_id, name, rep))
-                out.append(row)
-        return out
+    def attempt(case, name, m, rep):
+        # Planted changes share one seed per case; it differs from every old run.
+        s = seed_of(case.case_id, f"old{rep}" if name == "unchanged" else "new")
+        with world.fork() as db:
+            res = agent.run(db, case, m, s)
+        row = {"case": case.case_id, "candidate": name, "rep": rep,
+               "swapgate": asdict(Arm.of(res, case)), "status": res.outcome.status,
+               "paid": res.outcome.paid, "actions": [x for x, _ in res.actions],
+               "text": last_text(res)}
+        for kind, fn in (("forced", teacher_forced), ("tape", cassette)):
+            loss, calls = fn(case, recs[case.case_id], m, s)
+            row[f"{kind}_skip"] = asdict(arm(loss, calls, case))
+            row[f"{kind}_fail"] = asdict(
+                Arm(1.0, calls) if loss is None else arm(loss, calls, case))
+        return row
 
-    with ThreadPoolExecutor(a.workers) as ex:
-        for got in ex.map(work, cases):
-            rows += got
-            done += 1
-            print(f"{done}/{len(cases)} cases, {old.paid + sum(s.paid for s in swaps)} model "
-                  f"calls, {time.time() - t0:.0f}s", flush=True)
+    def save(done=()):
+        with lock:
+            rows.extend(done)
+            paid = old.paid + sum(s.paid for s in swaps)
+            print(f"{len(rows)} runs, {paid} model calls, {time.time() - t0:.0f}s", flush=True)
             Path(a.out).write_text(json.dumps({
                 "cases": a.cases, "old": old.name, "swaps": [s.name for s in swaps],
-                "model_calls": old.paid + sum(s.paid for s in swaps), "rows": rows}))
+                "model_calls": paid, "rows": rows}))
+
+    def try_all(which, cases, until=float("inf")):
+        def work(case):
+            if time.time() < until:
+                save([attempt(case, name, m, rep) for name, m in which
+                      for rep in range(OLD_REPS if name == "unchanged" else 1)])
+        with ThreadPoolExecutor(a.workers) as ex:
+            list(ex.map(work, cases))
+
+    # One model server works at a time, because two of them on one small machine starve each other.
+    try_all([c for c in candidates if c[0] not in {s.name for s in swaps}], cases,
+            until=deadline)
+    tried = {r["case"] for r in rows}
+    for s in swaps:
+        try_all([(s.name, s)], [c for c in cases if c.case_id in tried])
+
+    reference = {r["case"]: r["text"] for r in rows if r["candidate"] == "unchanged"
+                 and r["rep"] == 0}
+    by_id = {c.case_id: c for c in cases}
+
+    def ask(row):
+        case = by_id[row["case"]]
+        again = row["candidate"] == "unchanged" and row["rep"] == 0
+        if not again and not row["swapgate"]["unverified"] and row["case"] in reference:
+            row["judge_worse"] = judge(case, reference[row["case"]], row["text"], old, seed_of(
+                "judge", case.case_id, row["candidate"], row["rep"]))
+
+    with ThreadPoolExecutor(a.workers) as ex:
+        list(ex.map(ask, rows))
+    save()
     world.destroy()
 
 
 def merge(a) -> None:
     shards = [json.loads(Path(p).read_text()) for p in a.shards]
     rows = [r for s in shards for r in s["rows"]]
-    have = {r["case"] for r in rows}
+    seen: dict[str, set] = {}
+    for r in rows:
+        seen.setdefault(r["case"], set()).add(r["candidate"])
+    everyone = set().union(*seen.values())
+    have = {c for c, names in seen.items() if names == everyone}  # a shard may run out of time
+    rows = [r for r in rows if r["case"] in have]
     cases = [c for c in generate(shards[0]["cases"], seed=11) if c.case_id in have]
     data: dict = {m: {} for m in METHODS}
     judged: dict[str, list[bool]] = {}
@@ -205,6 +230,7 @@ def main() -> None:
     r.add_argument("--old", required=True, help="name=base_url")
     r.add_argument("--new", action="append", default=[], help="name=base_url, repeatable")
     r.add_argument("--workers", type=int, default=4)
+    r.add_argument("--minutes", type=float, default=230, help="start no new case after this")
     r.add_argument("--out", default="shard.json")
     r.set_defaults(fn=run)
     m = sub.add_parser("merge")
