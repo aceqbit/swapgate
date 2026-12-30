@@ -45,6 +45,17 @@ def table(res: dict, judge: bool = False) -> str:
     return "\n".join(out)
 
 
+def saved(r: dict) -> str:
+    a = r["ablation"]
+    plain, ours = a["fixed bets, control on every case"], a["SwapGate"]
+
+    def less(k):
+        return f"{1 - ours[k] / plain[k]:.0%}"
+    return (f"- **Learning the bet and spot-checking the control** cut model calls by "
+            f"{less('calls_bad')} on bad upgrades and {less('calls_same')} on\n  safe ones, "
+            f"against the same gate with fixed bets and a control on every case.")
+
+
 def simulated(r: dict) -> str:
     f = r["fixed"]
     worst = max(v["z_test"] for v in f["edge_slips"].values())
@@ -66,6 +77,7 @@ repeats.
 - **Model calls:** {f['calls_saved_bad']:.0%} fewer on bad upgrades and \
 {f['calls_saved_same']:.0%} fewer on safe ones than running the same test on a
   fixed set of {f['same_evidence_cases']:.0f} cases, the size its hardest candidate needs.
+{saved(r)}
 - **Against a classic z-test** that was told all the answers and sized for them \
 ({f['z_test']['cases']} cases): SwapGate needs
   {f['swapgate_cases_bad']:.0f} cases on average for a bad upgrade but \
@@ -94,6 +106,8 @@ runs on {r['cases']}
 synthetic cases, using {r['model_calls']:,} real model calls. The planted changes wrap the real model.
 
 {table(r, judge=True)}
+
+{saved(r)}
 
 Swapping in other open models:
 

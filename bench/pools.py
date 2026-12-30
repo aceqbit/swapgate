@@ -5,12 +5,13 @@ from __future__ import annotations
 
 import random
 from collections import Counter
+from dataclasses import replace
 from statistics import NormalDist
 
 import numpy as np
 
 from swapgate.gate import BLOCK, HOLD, PASS, Arm, Config, Gate
-from swapgate.stats import SAFE_BETS
+from swapgate.stats import SAFE_PRIOR, wealth_paths
 
 
 def trial(pool, cases, weights, rng, cfg: Config, skip=False) -> Gate:
@@ -18,7 +19,7 @@ def trial(pool, cases, weights, rng, cfg: Config, skip=False) -> Gate:
 
     Old arms are drawn without replacement so the two controls are different runs. When the new
     model IS the old model, both lists are the same object and the third run is distinct too."""
-    g = Gate(cfg)
+    g = Gate(cfg, rng.getrandbits(31))
     while g.decision() is None:
         c = rng.choices(cases, weights)[0]
         old, new = pool[c.case_id]
@@ -29,7 +30,7 @@ def trial(pool, cases, weights, rng, cfg: Config, skip=False) -> Gate:
             n = rng.choice(new)
         if skip and n.unverified:  # "the log can't answer, so ignore the case"
             a = n
-        g.add(a, b, n)
+        g.add(a, b if g.wants_control() else None, n)
     return g
 
 
@@ -108,9 +109,26 @@ def sequential_pass_rate(d: np.ndarray, cfg: Config, trials: int = 4000) -> floa
     """How often SwapGate's own test would pass a candidate with these differences."""
     x = d[np.random.default_rng(3).integers(len(d), size=(trials, cfg.max_cases))]
     x = np.clip(cfg.margin - x, -1, 1)
-    logw = np.cumsum(np.log1p(x[:, :, None] * np.array(SAFE_BETS)), axis=1)
-    wealth = np.exp(logw).mean(axis=2)
-    return float((wealth.max(axis=1) >= 1 / cfg.beta).mean())
+    return float((wealth_paths(x, SAFE_PRIOR).max(axis=1) >= 1 / cfg.beta).mean())
+
+
+def ablation(pools: dict[str, dict], rows: dict, cases, trials: int, cfg: Config) -> dict:
+    """What each of the two savings is worth, on every costly change and on the unchanged model."""
+    out = {}
+    for label, c in {"fixed bets, control on every case":
+                     replace(cfg, learn_bets=False, control_share=1.0),
+                     "fixed bets, control on a third": replace(cfg, learn_bets=False)}.items():
+        got = {n: summarise(p, cases, trials, 1, c) for n, p in pools.items()
+               if n == "unchanged" or rows[n]["kind"] in ("on_path", "off_path")}
+        same = got.pop("unchanged")
+        out[label] = {"calls_bad": float(np.mean([r["mean_calls"] for r in got.values()])),
+                      "calls_same": same["mean_calls"],
+                      "blocked": sum(r["block"] >= 0.95 for r in got.values())}
+    must = [r["swapgate"] for r in rows.values() if r["kind"] in ("on_path", "off_path")]
+    out["SwapGate"] = {"calls_bad": float(np.mean([r["mean_calls"] for r in must])),
+                       "calls_same": rows["unchanged"]["swapgate"]["mean_calls"],
+                       "blocked": sum(r["block"] >= 0.95 for r in must)}
+    return out
 
 
 def compare_fixed(rows: dict, noise: np.ndarray, known: list[np.ndarray], cfg: Config) -> dict:

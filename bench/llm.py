@@ -20,7 +20,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 import httpx
-from pools import arm, compare_fixed, diffs, excess, summarise
+from pools import ablation, arm, compare_fixed, diffs, excess, summarise
 
 from swapgate import agent, mutations
 from swapgate.baselines import cassette, judge, teacher_forced
@@ -209,6 +209,7 @@ def merge(a) -> None:
         "model_calls": sum(s["model_calls"] for s in shards), "agent_runs": len(rows),
         "candidates": out, "false_block_ci95": wilson(round(same["block"] * a.trials), a.trials),
         "fixed": compare_fixed(out, noise, known, CFG),
+        "ablation": ablation({n: pool("swapgate", n) for n in out}, out, cases, a.trials // 2, CFG),
     }
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     Path(a.out).write_text(json.dumps(res, indent=1))
@@ -218,7 +219,8 @@ def merge(a) -> None:
         print(f"{k:28}{r['kind']:13}{r['excess']:7.3f}{r['right']:6.2f}{r['judge_block']:6.2f}"
               f"{r['swapgate']['mean_cases']:6.0f} |"
               + "|".join(f"  {r[m]['block']:.2f}  {r[m]['pass']:.2f} " for m in METHODS))
-    print(json.dumps(res["fixed"], indent=1), "model calls:", res["model_calls"])
+    print(json.dumps(res["fixed"], indent=1), json.dumps(res["ablation"], indent=1),
+          "model calls:", res["model_calls"])
 
 
 def main() -> None:

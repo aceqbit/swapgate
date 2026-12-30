@@ -12,7 +12,7 @@ import zlib
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
-from pools import arm, compare_fixed, diffs, excess, summarise
+from pools import ablation, arm, compare_fixed, diffs, excess, summarise
 
 from swapgate import agent, mutations
 from swapgate.baselines import cassette, teacher_forced
@@ -107,6 +107,7 @@ def main() -> None:
         known = [diffs(pool("swapgate", n), cases) for n in names
                  if rows[n]["kind"] in ("on_path", "off_path")]
     fixed = compare_fixed(rows, noise, known, CFG)
+    parts = ablation({n: pool("swapgate", n) for n in names}, rows, cases, a.trials // 2, CFG)
     WORLD.destroy()
 
     same = rows["unchanged"]["swapgate"]
@@ -114,7 +115,7 @@ def main() -> None:
         "config": CFG.__dict__, "cases": a.cases, "trials": a.trials, "forked_runs": runs,
         "candidates": rows,
         "false_block_ci95": wilson(round(same["block"] * a.trials), a.trials),
-        "fixed": fixed,
+        "fixed": fixed, "ablation": parts,
         "seconds": round(time.time() - t0),
     }
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
@@ -128,7 +129,7 @@ def show(res: dict) -> None:
     for n, r in res["candidates"].items():
         print(f"{n:28}{r['kind']:13}{r['excess']:7.3f}{r['swapgate']['mean_cases']:6.0f} |"
               + "|".join(f"  {r[m]['block']:.2f}  {r[m]['pass']:.2f} " for m in METHODS))
-    print(json.dumps(res["fixed"], indent=1))
+    print(json.dumps(res["fixed"], indent=1), json.dumps(res["ablation"], indent=1))
     print("seconds:", res["seconds"])
 
 

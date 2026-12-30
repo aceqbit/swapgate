@@ -12,25 +12,42 @@ from statistics import NormalDist
 
 import numpy as np
 
-# Bet sizes, fixed in advance. Spotting harm needs a range because the size of the harm is unknown.
-# Confirming safety wants large bets, because the usual result is no difference at all.
-HARM_BETS = (0.25, 0.5, 0.75, 0.95)
-SAFE_BETS = (0.6, 0.95)
+GRID = np.linspace(0, 0.98, 50)  # bet sizes to choose from; below 1, so one loss never ruins it
+
+# What each test starts out expecting, as (difference, number of cases) pairs. They only set the
+# first bets. A poor guess costs a few cases and never the error guarantee.
+HARM_PRIOR = ((0.6, 1.8), (-0.3, 0.6))
+SAFE_PRIOR = ((0.03, 20),)
+
+# Bet sizes of the simpler fixed-bet version, kept to measure what learning the bet is worth.
+FIXED_HARM = (0.25, 0.5, 0.75, 0.95)
+FIXED_SAFE = (0.6, 0.95)
 
 
 class Bettor:
-    """Tests H0: E[x] <= 0 for x in [-1, 1], as an average over several fixed bet sizes."""
+    """Tests H0: E[x] <= 0 for x in [-1, 1].
 
-    def __init__(self, alpha: float, bets=HARM_BETS):
+    The bet on each case is the one that would have grown the wealth most on the cases before it.
+    It is chosen before the case is seen, which is all Ville's inequality needs, so learning the
+    bet leaves the error guarantee untouched. With `fixed`, it averages those bet sizes instead.
+    """
+
+    def __init__(self, alpha: float, prior=HARM_PRIOR, fixed=None):
         self.alpha = alpha
-        self.bets = np.asarray(bets)
-        self.log_wealth = np.zeros(len(self.bets))
+        self.fixed = np.asarray(fixed) if fixed else None
+        self.growth = sum(n * np.log1p(GRID * x) for x, n in prior)
+        self.log_wealth = np.zeros(len(fixed) if fixed else 1)
         self.peak = 1.0
+
+    @property
+    def bet(self):
+        return GRID[np.argmax(self.growth)] if self.fixed is None else self.fixed
 
     def update(self, x: float) -> None:
         if not -1 <= x <= 1:
             raise ValueError(f"x={x} is outside [-1, 1]")
-        self.log_wealth += np.log1p(self.bets * x)
+        self.log_wealth += np.log1p(self.bet * x)
+        self.growth = self.growth + np.log1p(GRID * x)
         self.peak = max(self.peak, self.wealth)
 
     @property
@@ -40,6 +57,14 @@ class Bettor:
     @property
     def rejects(self) -> bool:
         return self.peak >= 1 / self.alpha
+
+
+def wealth_paths(x: np.ndarray, prior=HARM_PRIOR) -> np.ndarray:
+    """The learning test on many sequences at once: x is (sequences, cases), so is the result."""
+    grown = np.log1p(x[:, :, None] * GRID)
+    before = np.cumsum(grown, axis=1) - grown + sum(n * np.log1p(GRID * v) for v, n in prior)
+    bet = before.argmax(axis=2)[:, :, None]
+    return np.exp(np.cumsum(np.take_along_axis(grown, bet, axis=2)[:, :, 0], axis=1))
 
 
 def fixed_sample_size(sd: float, margin: float, alpha: float, beta: float) -> int:
