@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import queue
@@ -105,6 +106,10 @@ def _hosted(name: str):
     return hosted(name)  # kept, so the rate limit holds across demo runs
 
 
+class Closed(Exception):
+    """The browser went away."""
+
+
 def pick(name: str):
     """(old model, new model, gate settings) for a demo choice."""
     p = provider()
@@ -128,8 +133,11 @@ def gate(name: str, seed: int = 0):
     if not _busy.acquire(blocking=False):
         raise HTTPException(429, "another demo is running; try again in a moment")
     q: queue.Queue = queue.Queue()
+    left = threading.Event()
 
     def on_case(g, case, runs):
+        if left.is_set():  # nobody is watching, so don't spend the free model quota
+            raise Closed
         old, _, nw = runs
         q.put({"n": g.n, "case": case.case_id, "claim": case.claim, "amount": case.amount,
                "owed": case.owed, "expected": case.expected, "worse": g.worse.wealth,
@@ -146,6 +154,8 @@ def gate(name: str, seed: int = 0):
             d = v.to_dict()
             d.pop("history")
             q.put({"verdict": d})
+        except Closed:
+            pass
         except Exception as e:  # the browser needs to hear about it
             code = getattr(getattr(e, "response", None), "status_code", None)
             q.put({"error": "the free model quota is used up for now" if code == 429
@@ -156,9 +166,17 @@ def gate(name: str, seed: int = 0):
 
     threading.Thread(target=work, daemon=True).start()
 
-    def stream():
-        while (item := q.get()) is not None:
-            yield f"data: {json.dumps(item)}\n\n"
+    async def stream():
+        try:
+            while True:
+                if q.empty():
+                    await asyncio.sleep(0.1)
+                elif (item := q.get()) is None:
+                    return
+                else:
+                    yield f"data: {json.dumps(item)}\n\n"
+        finally:
+            left.set()
 
     return StreamingResponse(stream(), media_type="text/event-stream",
                              headers={"X-Accel-Buffering": "no"})

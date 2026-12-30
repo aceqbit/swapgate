@@ -1,6 +1,9 @@
+import asyncio
+import time
+
 from fastapi.testclient import TestClient
 
-from swapgate.web.app import app
+from swapgate.web.app import _busy, app, gate
 
 
 def test_live_demo_streams_cases_then_a_verdict():
@@ -12,6 +15,20 @@ def test_live_demo_streams_cases_then_a_verdict():
         assert '"case"' in body and '"decision": "BLOCK"' in body
         assert c.get("/api/gate/nonsense").status_code == 404
         assert c.get("/api/results/../../etc/passwd").status_code == 404
+
+
+def test_a_demo_stops_when_its_viewer_leaves():
+    async def watch_one_case():
+        body = gate("unchanged").body_iterator
+        assert '"n": 1' in await anext(body)
+        await body.aclose()
+
+    with TestClient(app):
+        asyncio.run(watch_one_case())
+        end = time.time() + 2  # the whole demo takes far longer
+        while _busy.locked() and time.time() < end:
+            time.sleep(0.05)
+        assert not _busy.locked()
 
 
 def test_metrics_count_the_gate_runs():

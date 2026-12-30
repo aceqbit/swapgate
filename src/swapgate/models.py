@@ -259,7 +259,13 @@ class HTTPModel:
         } | ({"seed": seed % 2**31} if self.send_seed else {}) | extra | self.extra
         for attempt in range(5):
             self._wait_for_slot()
-            r = self.http.post("/chat/completions", json=body)
+            try:
+                r = self.http.post("/chat/completions", json=body)
+            except httpx.TransportError:
+                if attempt == 4 or not self.gap:  # hosted models drop a call now and then
+                    raise
+                time.sleep(2**attempt)
+                continue
             if r.status_code in (429, 500, 502, 503) and attempt < 4:
                 time.sleep(min(60, float(r.headers.get("retry-after", 2**attempt))))
                 continue
