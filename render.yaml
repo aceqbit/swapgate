@@ -7,3 +7,8 @@ services:
     plan: free
     healthCheckPath: /healthz
     autoDeployTrigger: checksPass
+    envVars:
+      # Asked for once, on the deploy page. A free key from https://console.mistral.ai is enough.
+      # Without it the site still runs, with the simulated agent only.
+      - key: MISTRAL_API_KEY
+        sync: false
