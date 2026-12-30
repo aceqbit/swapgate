@@ -22,7 +22,7 @@ what the agent said.
 flowchart LR
   P[Production agent<br>old model] -->|checkpoint + journal position<br>at every step| S[(PostgreSQL)]
   S --> F1[Fork: old model]
-  S --> F2[Fork: old model again]
+  S -.->|a random third| F2[Fork: old model again]
   S --> F3[Fork: new model]
   F1 --> L[Price the final database<br>in rupees]
   F2 --> L
@@ -59,12 +59,16 @@ fork opened at that point has the same hash.
 Templates copy the whole base, which is quick for this demo and slow for a terabyte. At that size
 the same interface should sit on copy-on-write storage such as Neon branches or ZFS clones.
 
-### 3. Three runs per case (`gate.py`)
+### 3. Two runs per case, and a control (`gate.py`)
 
-Each case runs on the old model, the old model again, and the new model. Language models are
-random, so two runs of the *same* model already disagree. The old-versus-old pair measures that
-noise. It also checks the test bench: if the old model looks consistently better than itself, the
-result is `INVALID` and nothing is decided.
+Each case runs on the old and the new model. Language models are random, so two runs of the *same*
+model already disagree. A second run of the old model measures that noise. It also checks the test
+bench: if the old model looks consistently better than itself, the result is `INVALID` and nothing
+is decided.
+
+The control does not need every case. The first ten cases always have one, which catches a broken
+bench early, and after that a coin picks a third of them. The coin is tossed before the case is
+seen, so it cannot favour either model.
 
 ### 4. Loss in rupees (`loss.py`)
 
@@ -94,8 +98,13 @@ at the first good moment inflates the error rate. SwapGate uses a betting test i
   of looks.
 
 A second bettor runs the other way, against "the new model costs at least 3 paise more per rupee".
-When it reaches 20, the model passes. Several bet sizes run side by side and are averaged, because
-the size of the harm is unknown in advance.
+When it reaches 20, the model passes.
+
+**The size of the bet is learned.** A small bet wastes cases on an obvious regression, and a large one
+goes broke on a noisy one. Before each case, the test picks the bet that would have grown its wealth
+most on the cases so far. It is fixed before the case is seen, so the expected wealth still never
+grows for a harmless model, and the 5% guarantee is untouched. The first bets come from a small
+built-in guess; a poor guess costs a few cases and never the guarantee.
 
 ### 6. Services that cannot be copied
 
@@ -113,7 +122,16 @@ difference. If it fires, traffic returns to the old model without a person invol
 needs an explicit `finish()`.
 
 Every run, model call, tool call and decision is an OpenTelemetry span, and Langfuse can receive
-them directly.
+them directly. Prometheus reads the same activity as numbers from `/metrics`, with a ready Grafana
+board and alert rules in `deploy/monitoring`.
+
+### 8. Models (`models.py`)
+
+Any OpenAI-compatible server works. Small open models often *describe* the right action and never call
+the tool, so they answer through a JSON schema instead: one short reason and one valid call per step.
+In a 40-case trial this took a free 4-billion-parameter model from 6 of 37 scored cases right to 36
+of 38, together with a policy written as "after this result, do that" and tools that report limits
+as true or false.
 
 ## What is new here, and what is not
 

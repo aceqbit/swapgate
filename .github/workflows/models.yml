@@ -1,5 +1,5 @@
 name: Real-model benchmark
-# Open models on free GitHub machines, so anyone can reproduce the numbers without an API key.
+# Open models served by llama.cpp on GitHub machines. No API key needed.
 on:
   workflow_dispatch:
     inputs:

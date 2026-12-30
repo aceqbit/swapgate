@@ -1,0 +1,17 @@
+groups:
+  - name: swapgate
+    rules:
+      - alert: CanaryRolledBack
+        expr: increase(swapgate_canary_rollbacks_total[15m]) > 0
+        annotations: { summary: "The new model lost more money on live traffic and was pulled back" }
+      - alert: GateHarnessBroken
+        expr: increase(swapgate_gates_total{decision="INVALID"}[1h]) > 0
+        annotations: { summary: "The old model disagreed with itself in one direction" }
+      - alert: ForksLeaking
+        expr: swapgate_forks_open > 20
+        for: 5m
+        annotations: { summary: "Database forks are not being dropped" }
+      - alert: ModelCallsFailing
+        expr: sum by (model) (rate(swapgate_model_errors_total[5m])) > 0.1
+        for: 5m
+        annotations: { summary: "{{ $labels.model }} is failing" }
